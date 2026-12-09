@@ -7,6 +7,7 @@ export interface ClientPrefs {
   showExplanations: boolean;
   defaultNetwork: string;
   onboarded: boolean;
+  askMode: "deterministic" | "ai" | "both";
 }
 
 const DEFAULTS: ClientPrefs = {
@@ -14,6 +15,7 @@ const DEFAULTS: ClientPrefs = {
   showExplanations: true,
   defaultNetwork: "solana",
   onboarded: false,
+  askMode: "ai",
 };
 const Ctx = createContext<{
   prefs: ClientPrefs;

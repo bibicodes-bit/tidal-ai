@@ -260,14 +260,12 @@ export const supabaseStore: Store = {
 
   async logInvestigation(e) {
     check(
-      await db()
-        .from("investigations")
-        .insert({
-          owner: e.owner,
-          type: e.type,
-          subject: e.subject,
-          href: e.href,
-        }),
+      await db().from("investigations").insert({
+        owner: e.owner,
+        type: e.type,
+        subject: e.subject,
+        href: e.href,
+      }),
     );
   },
   async listInvestigations(owner, limit = 30) {

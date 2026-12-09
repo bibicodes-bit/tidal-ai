@@ -17,16 +17,19 @@ const Body = z.object({
     )
     .max(12)
     .default([]),
+  /** Overrides the saved preference for this request. */
+  mode: z.enum(["deterministic", "ai", "both"]).optional(),
 });
 
 export async function POST(req: NextRequest) {
   return handle(async () => {
-    const { question, history } = Body.parse(await req.json());
+    const { question, history, mode } = Body.parse(await req.json());
     const prefs = await getStore()
       .getPrefs(await getOwner())
       .catch(() => null);
     const r = await ask(question, history, {
       experience: prefs?.experience ?? "beginner",
+      mode: mode ?? prefs?.askMode ?? "ai",
     });
     await logInvestigation(
       "assistant",

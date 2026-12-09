@@ -113,27 +113,21 @@ export const TOOLS = [
             change24hPct: c.change24h,
             change7dPct: c.change7d,
           })),
-          trending: r.trending
-            .slice(0, 7)
-            .map((c) => ({
-              id: c.id,
-              symbol: c.symbol,
-              change24hPct: c.change24h,
-            })),
-          leadingCategories: r.leadingCategories
-            .slice(0, 5)
-            .map((c) => ({
-              id: c.id,
-              name: c.name,
-              change24hPct: c.change24h,
-            })),
-          laggingCategories: r.laggingCategories
-            .slice(0, 5)
-            .map((c) => ({
-              id: c.id,
-              name: c.name,
-              change24hPct: c.change24h,
-            })),
+          trending: r.trending.slice(0, 7).map((c) => ({
+            id: c.id,
+            symbol: c.symbol,
+            change24hPct: c.change24h,
+          })),
+          leadingCategories: r.leadingCategories.slice(0, 5).map((c) => ({
+            id: c.id,
+            name: c.name,
+            change24hPct: c.change24h,
+          })),
+          laggingCategories: r.laggingCategories.slice(0, 5).map((c) => ({
+            id: c.id,
+            name: c.name,
+            change24hPct: c.change24h,
+          })),
           fearGreed: r.fearGreed
             ? { value: r.fearGreed.value, sentiment: r.fearGreed.sentiment }
             : null,
@@ -267,16 +261,14 @@ export const TOOLS = [
           asset: { id: s.id, symbol: s.symbol, name: s.name },
           regime: s.regime,
           metrics: m(s.metrics),
-          venues: s.venues
-            .slice(0, 10)
-            .map((v) => ({
-              exchange: v.exchange,
-              symbol: v.symbol,
-              openInterestUsd: v.openInterestUsd,
-              fundingPct: v.fundingPct,
-              basisPct: v.basisPct,
-              spreadPct: v.spreadPct,
-            })),
+          venues: s.venues.slice(0, 10).map((v) => ({
+            exchange: v.exchange,
+            symbol: v.symbol,
+            openInterestUsd: v.openInterestUsd,
+            fundingPct: v.fundingPct,
+            basisPct: v.basisPct,
+            spreadPct: v.spreadPct,
+          })),
           performance: r.performance,
           snapshotsAvailable: r.history.length,
           observations: o(r.observations),
@@ -366,17 +358,15 @@ export const TOOLS = [
       const r = await getLiquidityStressMonitor();
       return {
         data: {
-          pools: r.pools
-            .slice(0, 12)
-            .map((p) => ({
-              name: p.name,
-              dex: p.dex,
-              reserveUsd: p.reserveUsd,
-              volume24hUsd: p.volume.h24,
-              volumeToReserve: p.volumeToReserve,
-              priceChange24hPct: p.priceChange.h24,
-              health: p.health.label,
-            })),
+          pools: r.pools.slice(0, 12).map((p) => ({
+            name: p.name,
+            dex: p.dex,
+            reserveUsd: p.reserveUsd,
+            volume24hUsd: p.volume.h24,
+            volumeToReserve: p.volumeToReserve,
+            priceChange24hPct: p.priceChange.h24,
+            health: p.health.label,
+          })),
           observations: o(r.observations),
         },
         metrics: [],

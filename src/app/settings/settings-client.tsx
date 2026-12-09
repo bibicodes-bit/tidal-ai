@@ -13,12 +13,14 @@ import { Label, Select } from "@/components/ui/input";
 import { apiFetch, useApi } from "@/lib/use-api";
 import { usePrefs } from "@/components/layout/prefs-context";
 import { ThemeSelector } from "@/components/layout/theme-toggle";
+import { ASK_MODE_COPY, AskModeSelector } from "@/components/tidal/ask-mode";
 
 interface Prefs {
   experience: "beginner" | "intermediate" | "advanced";
   showExplanations: boolean;
   defaultNetwork: string;
   onboarded: boolean;
+  askMode: "deterministic" | "ai" | "both";
 }
 interface Status {
   coingecko: {
@@ -115,6 +117,19 @@ export function SettingsClient() {
                   <p className="mt-1 text-xs text-subtle">
                     Saved on this device. System follows your operating system
                     setting.
+                  </p>
+                </div>
+                <div>
+                  <Label>Ask TIDAL answers</Label>
+                  <div>
+                    <AskModeSelector
+                      value={p.askMode}
+                      onChange={(m) => void save({ askMode: m })}
+                      aiAvailable={Boolean(s?.llm.configured)}
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-subtle">
+                    {ASK_MODE_COPY[p.askMode].description}
                   </p>
                 </div>
                 <div>

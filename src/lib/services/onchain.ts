@@ -429,13 +429,11 @@ export async function buildTokenReport(network: string, address: string) {
       valueUsd: n(h.value),
     })),
     holderSeries,
-    pools: poolRows
-      .slice(0, 10)
-      .map((p) => ({
-        ...p,
-        health: poolHealth(p),
-        metrics: pSrc ? poolMetrics(p, pSrc) : [],
-      })),
+    pools: poolRows.slice(0, 10).map((p) => ({
+      ...p,
+      health: poolHealth(p),
+      metrics: pSrc ? poolMetrics(p, pSrc) : [],
+    })),
     risk,
     observations,
     missing,

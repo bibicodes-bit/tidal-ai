@@ -1,16 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { alertSeverity, describeAlert, snapshotKey } from "@/lib/services/monitor";
+import {
+  alertSeverity,
+  describeAlert,
+  snapshotKey,
+} from "@/lib/services/monitor";
 
 describe("monitor rule keys", () => {
   it("defaults onchain kinds to solana and matches regardless of stored network", () => {
-    expect(snapshotKey({ kind: "token", ref: "Abc", network: null })).toBe(snapshotKey({ kind: "token", ref: "Abc", network: "solana" }));
+    expect(snapshotKey({ kind: "token", ref: "Abc", network: null })).toBe(
+      snapshotKey({ kind: "token", ref: "Abc", network: "solana" }),
+    );
   });
   it("treats EVM addresses case-insensitively but keeps Solana case", () => {
-    expect(snapshotKey({ kind: "pool", ref: "0xABCdef", network: "eth" })).toBe(snapshotKey({ kind: "pool", ref: "0xabcdef", network: "eth" }));
-    expect(snapshotKey({ kind: "pool", ref: "AbC", network: "solana" })).not.toBe(snapshotKey({ kind: "pool", ref: "abc", network: "solana" }));
+    expect(snapshotKey({ kind: "pool", ref: "0xABCdef", network: "eth" })).toBe(
+      snapshotKey({ kind: "pool", ref: "0xabcdef", network: "eth" }),
+    );
+    expect(
+      snapshotKey({ kind: "pool", ref: "AbC", network: "solana" }),
+    ).not.toBe(snapshotKey({ kind: "pool", ref: "abc", network: "solana" }));
   });
   it("ignores network for coins and underlyings", () => {
-    expect(snapshotKey({ kind: "coin", ref: "bitcoin", network: "eth" })).toBe("coin||bitcoin");
+    expect(snapshotKey({ kind: "coin", ref: "bitcoin", network: "eth" })).toBe(
+      "coin||bitcoin",
+    );
   });
 });
 
@@ -28,7 +40,9 @@ describe("alert text", () => {
     expect(t.message).not.toContain("abs_gt");
   });
   it("notes when a change is relative to the previous check", () => {
-    expect(describeAlert("pool_reserve_change", "lt", -12, -10, true).message).toContain("previous check");
+    expect(
+      describeAlert("pool_reserve_change", "lt", -12, -10, true).message,
+    ).toContain("previous check");
   });
 });
 

@@ -46,15 +46,13 @@ const GENERIC_CATEGORY =
 export async function searchAll(q: string) {
   const res = await search(q);
   return {
-    coins: res.data.coins
-      .slice(0, 8)
-      .map((c) => ({
-        id: c.id,
-        name: c.name,
-        symbol: c.symbol.toUpperCase(),
-        rank: c.market_cap_rank ?? null,
-        thumb: c.thumb ?? null,
-      })),
+    coins: res.data.coins.slice(0, 8).map((c) => ({
+      id: c.id,
+      name: c.name,
+      symbol: c.symbol.toUpperCase(),
+      rank: c.market_cap_rank ?? null,
+      thumb: c.thumb ?? null,
+    })),
     categories: (res.data.categories ?? [])
       .slice(0, 5)
       .map((c) => ({ id: String(c.id), name: c.name })),

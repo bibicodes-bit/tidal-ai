@@ -97,6 +97,8 @@ export interface Preferences {
   showExplanations: boolean;
   defaultNetwork: string;
   onboarded: boolean;
+  /** Ask TIDAL answer mode. */
+  askMode: "deterministic" | "ai" | "both";
 }
 
 export const DEFAULT_PREFS: Preferences = {
@@ -104,6 +106,7 @@ export const DEFAULT_PREFS: Preferences = {
   showExplanations: true,
   defaultNetwork: "solana",
   onboarded: false,
+  askMode: "ai",
 };
 
 export interface Store {

@@ -13,12 +13,25 @@ import {
   valueAgo,
   weightedMean,
 } from "@/lib/analytics/math";
-import { classifyRegime, detectDerivatives, summariseUnderlying } from "@/lib/analytics/derivatives";
+import {
+  classifyRegime,
+  detectDerivatives,
+  summariseUnderlying,
+} from "@/lib/analytics/derivatives";
 import { DEFAULT_RULES } from "@/lib/analytics/rules";
 import { assessTokenRisk } from "@/lib/analytics/token-risk";
 import { scoreConfidence } from "@/lib/analytics/confidence";
-import { cpmmPriceImpactPct, detectPoolStress, normalisePool, poolHealth } from "@/lib/analytics/onchain";
-import type { DerivativeTicker, Pool, Underlying } from "@/lib/coingecko/schemas";
+import {
+  cpmmPriceImpactPct,
+  detectPoolStress,
+  normalisePool,
+  poolHealth,
+} from "@/lib/analytics/onchain";
+import type {
+  DerivativeTicker,
+  Pool,
+  Underlying,
+} from "@/lib/coingecko/schemas";
 
 const src = { endpoint: "/test", retrievedAt: "2026-01-01T00:00:00Z" };
 
@@ -54,7 +67,16 @@ describe("math primitives", () => {
     expect(crossMarketSpread([100, 101])!.spreadPct).toBeCloseTo(1);
     expect(crossMarketSpread([100])).toBeNull();
     expect(percentileRank(5, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])).toBeCloseTo(45);
-    expect(valueAgo([[0, 1], [1000, 2], [2000, 3]], 1000)).toBe(2);
+    expect(
+      valueAgo(
+        [
+          [0, 1],
+          [1000, 2],
+          [2000, 3],
+        ],
+        1000,
+      ),
+    ).toBe(2);
     expect(annualiseFunding(0.01, 8)).toBeCloseTo(10.95);
   });
 });
@@ -83,7 +105,11 @@ describe("positioning regimes", () => {
     funding_rate: 0.05,
     total_volume: 80e9,
   };
-  const t = (market: string, funding: number, oi: number): DerivativeTicker => ({
+  const t = (
+    market: string,
+    funding: number,
+    oi: number,
+  ): DerivativeTicker => ({
     market,
     symbol: "BTCUSDT",
     index_id: "BTC",
@@ -106,7 +132,9 @@ describe("positioning regimes", () => {
   it("summarises venues with OI-weighted funding", () => {
     const s = summariseUnderlying(u, tickers, src, src, r);
     expect(s.venueCount).toBe(3);
-    expect(s.oiWeightedFundingPct).toBeCloseTo((0.04 * 10 + 0.06 * 10 - 0.01 * 1) / 21);
+    expect(s.oiWeightedFundingPct).toBeCloseTo(
+      (0.04 * 10 + 0.06 * 10 - 0.01 * 1) / 21,
+    );
     expect(s.regime).toBe("price_down_oi_up");
     expect(s.turnover).toBeCloseTo(3e9 / 21e9); // Σ ticker volume ÷ Σ ticker OI
   });
@@ -114,9 +142,13 @@ describe("positioning regimes", () => {
   it("emits a divergence observation that never claims long/short direction", () => {
     const s = summariseUnderlying(u, tickers, src, src, r);
     const obs = detectDerivatives(s, r);
-    const div = obs.find((o) => o.ruleId === "deriv.divergence.price_down_oi_up");
+    const div = obs.find(
+      (o) => o.ruleId === "deriv.divergence.price_down_oi_up",
+    );
     expect(div).toBeDefined();
-    expect(div!.explanation).toMatch(/cannot establish whether that exposure is predominantly long or short/);
+    expect(div!.explanation).toMatch(
+      /cannot establish whether that exposure is predominantly long or short/,
+    );
     expect(obs.find((o) => o.ruleId === "deriv.oi_expansion")).toBeDefined();
     expect(obs.find((o) => o.ruleId === "deriv.funding_extreme")).toBeDefined();
     for (const o of obs) {
@@ -128,7 +160,13 @@ describe("positioning regimes", () => {
   });
 
   it("ignores underlyings below the OI floor", () => {
-    const small = summariseUnderlying({ ...u, open_interest: 1e6 }, tickers, src, src, r);
+    const small = summariseUnderlying(
+      { ...u, open_interest: 1e6 },
+      tickers,
+      src,
+      src,
+      r,
+    );
     expect(detectDerivatives(small, r)).toHaveLength(0);
   });
 });
@@ -167,8 +205,12 @@ describe("token risk assessment", () => {
       oldestPoolAgeHours: 3,
       hasSocials: null,
     });
-    expect(res.factors.find((f) => f.id === "mint_authority")!.status).toBe("flag");
-    expect(res.factors.find((f) => f.id === "freeze_authority")!.status).toBe("unavailable");
+    expect(res.factors.find((f) => f.id === "mint_authority")!.status).toBe(
+      "flag",
+    );
+    expect(res.factors.find((f) => f.id === "freeze_authority")!.status).toBe(
+      "unavailable",
+    );
     expect(res.factors.find((f) => f.id === "top10")!.status).toBe("flag");
     expect(res.unavailable).toBeGreaterThanOrEqual(4);
   });
@@ -176,8 +218,20 @@ describe("token risk assessment", () => {
 
 describe("confidence", () => {
   it("rewards completeness and agreement", () => {
-    const hi = scoreConfidence({ completeness: 1, sources: 8, agreement: 1, freshnessMinutes: 2, margin: 3 });
-    const lo = scoreConfidence({ completeness: 0.25, sources: 1, agreement: 0.2, freshnessMinutes: 600, margin: 1 });
+    const hi = scoreConfidence({
+      completeness: 1,
+      sources: 8,
+      agreement: 1,
+      freshnessMinutes: 2,
+      margin: 3,
+    });
+    const lo = scoreConfidence({
+      completeness: 0.25,
+      sources: 1,
+      agreement: 0.2,
+      freshnessMinutes: 600,
+      margin: 1,
+    });
     expect(hi.level).toBe("high");
     expect(lo.level).toBe("low");
     expect(hi.score).toBeGreaterThan(lo.score);
@@ -197,10 +251,16 @@ describe("onchain pools", () => {
       market_cap_usd: null,
       reserve_in_usd: "200000",
       price_change_percentage: { h24: "40" },
-      transactions: { h24: { buys: 900, sells: 300, buyers: 400, sellers: 200 } },
+      transactions: {
+        h24: { buys: 900, sells: 300, buyers: 400, sellers: 200 },
+      },
       volume_usd: { h24: "5000000" },
     },
-    relationships: { base_token: { data: { id: "solana_TOKEN1" } }, network: { data: { id: "solana" } }, dex: { data: { id: "raydium" } } },
+    relationships: {
+      base_token: { data: { id: "solana_TOKEN1" } },
+      network: { data: { id: "solana" } },
+      dex: { data: { id: "raydium" } },
+    },
   };
   it("normalises and computes ratios", () => {
     const row = normalisePool(pool);
@@ -219,7 +279,9 @@ describe("onchain pools", () => {
     expect(h.notes.join(" ")).toMatch(/not executable depth/);
   });
   it("estimates CPMM price impact", () => {
-    expect(cpmmPriceImpactPct(10000, 200000)).toBeCloseTo((10000 / 110000) * 100);
+    expect(cpmmPriceImpactPct(10000, 200000)).toBeCloseTo(
+      (10000 / 110000) * 100,
+    );
     expect(cpmmPriceImpactPct(10000, null)).toBeNull();
   });
 });

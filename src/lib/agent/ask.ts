@@ -2,23 +2,86 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { CoinGeckoError } from "../coingecko/client";
 import { dedupeSources, type Metric, type Observation } from "../provenance";
-import { getProvider, llmConfig } from "./provider";
+import { getProvider, llmConfig, type LLMProvider } from "./provider";
 import { detectIntent, intentToCalls, templateAnswer } from "./router";
 import { getTool, type ToolResult } from "./tools";
-import type { AskResponse, ChatTurn, ToolCallRecord } from "./types";
+import type { AskMode, AskResponse, ChatTurn, ToolCallRecord } from "./types";
 import { findUnverifiedFigures } from "./verify";
 
 /**
  * Ask TIDAL pipeline:
  *   intent → data retrieval (tools) → deterministic calculations (services)
- *   → structured answer (LLM explanation, or templated if no LLM)
- *   → fabrication check on every figure.
+ *   → structured answer → fabrication check on every AI figure.
+ *
+ * Answer modes (user-selectable):
+ *   - "deterministic": numbers only, templated from tool results. No AI call.
+ *   - "ai": the LLM chooses tools and explains; falls back to deterministic
+ *     (with a notice) if no credential is configured or the call fails.
+ *   - "both": both run in parallel, each with its own data retrieval, and are
+ *     returned together (AI primary, deterministic as `companion`).
  */
 export async function ask(
   question: string,
   history: ChatTurn[] = [],
-  opts: { experience?: "beginner" | "intermediate" | "advanced" } = {},
+  opts: {
+    experience?: "beginner" | "intermediate" | "advanced";
+    mode?: AskMode;
+  } = {},
 ): Promise<AskResponse> {
+  const mode = opts.mode ?? "ai";
+  const experience = opts.experience ?? "beginner";
+
+  if (mode === "deterministic") {
+    return { ...(await runDeterministic(question)), requestedMode: mode };
+  }
+
+  const provider = await getProvider();
+
+  if (mode === "both") {
+    const [ai, det] = await Promise.all([
+      provider
+        ? runLlm(provider, question, history, experience).then(
+            (r) => ({ ok: true as const, r }),
+            (error: unknown) => ({ ok: false as const, error }),
+          )
+        : Promise.resolve(null),
+      runDeterministic(question),
+    ]);
+    if (ai?.ok) return { ...ai.r, requestedMode: mode, companion: det };
+    // AI side unavailable: show the deterministic answer once, with the reason.
+    return {
+      ...det,
+      requestedMode: mode,
+      notice: ai ? describeLlmError(ai.error) : NO_LLM_NOTICE,
+    };
+  }
+
+  if (!provider) {
+    return {
+      ...(await runDeterministic(question)),
+      requestedMode: mode,
+      notice: NO_LLM_NOTICE,
+    };
+  }
+  try {
+    return {
+      ...(await runLlm(provider, question, history, experience)),
+      requestedMode: mode,
+    };
+  } catch (e) {
+    return {
+      ...(await runDeterministic(question)),
+      requestedMode: mode,
+      notice: describeLlmError(e),
+    };
+  }
+}
+
+const NO_LLM_NOTICE =
+  "AI explanations are off because no LLM credential is configured. Answers below are generated deterministically from CoinGecko data.";
+
+/** A tool runner with its own result list, so parallel paths never share data. */
+function toolRunner() {
   const results: ToolResult[] = [];
   const callTool = async (name: string, input: unknown) => {
     const tool = getTool(name);
@@ -45,49 +108,45 @@ export async function ask(
       };
     }
   };
+  return { results, callTool };
+}
 
+/** AI path: the model picks tools and writes the answer; every figure is checked. Throws on LLM failure. */
+async function runLlm(
+  provider: LLMProvider,
+  question: string,
+  history: ChatTurn[],
+  experience: "beginner" | "intermediate" | "advanced",
+): Promise<AskResponse> {
   const generatedAt = new Date().toISOString();
-  let notice: string | undefined;
-  const provider = await getProvider();
+  const { results, callTool } = toolRunner();
+  const out = await provider.run(question, history, callTool, experience);
+  const text = [
+    out.answer.headline,
+    out.answer.body,
+    ...out.answer.keyPoints.map((k) => k.text),
+    ...out.answer.caveats,
+  ].join("\n");
+  return finalise({
+    mode: "llm",
+    provider: provider.id,
+    model: out.model,
+    question,
+    answer: out.answer,
+    toolCalls: out.toolCalls,
+    results,
+    generatedAt,
+    unverified: findUnverifiedFigures(
+      text,
+      results.map((r) => r.data),
+    ),
+  });
+}
 
-  if (provider) {
-    try {
-      const out = await provider.run(
-        question,
-        history,
-        callTool,
-        opts.experience ?? "beginner",
-      );
-      const text = [
-        out.answer.headline,
-        out.answer.body,
-        ...out.answer.keyPoints.map((k) => k.text),
-        ...out.answer.caveats,
-      ].join("\n");
-      return finalise({
-        mode: "llm",
-        provider: provider.id,
-        model: out.model,
-        question,
-        answer: out.answer,
-        toolCalls: out.toolCalls,
-        results,
-        generatedAt,
-        unverified: findUnverifiedFigures(
-          text,
-          results.map((r) => r.data),
-        ),
-      });
-    } catch (e) {
-      notice = describeLlmError(e);
-      results.length = 0;
-    }
-  } else {
-    notice =
-      "AI explanations are off because no LLM credential is configured. Answers below are generated deterministically from CoinGecko data.";
-  }
-
-  // Deterministic fallback.
+/** Deterministic path: intent router → tools → templated answer from numbers only. */
+async function runDeterministic(question: string): Promise<AskResponse> {
+  const generatedAt = new Date().toISOString();
+  const { results, callTool } = toolRunner();
   const intent = await detectIntent(question);
   const toolCalls: ToolCallRecord[] = [];
   for (const c of intentToCalls(intent)) {
@@ -119,7 +178,6 @@ export async function ask(
       results,
       generatedAt,
       unverified: [],
-      notice,
     });
   }
   return finalise({
@@ -132,7 +190,6 @@ export async function ask(
     results,
     generatedAt,
     unverified: [],
-    notice,
   });
 }
 
@@ -171,6 +228,15 @@ function finalise(x: {
 }
 
 function describeLlmError(e: unknown): string {
+  // Server log only: status and the API's error message (never credentials).
+  console.warn(
+    "[tidal] AI explanation failed:",
+    e instanceof Anthropic.APIError
+      ? `${e.status ?? "?"} ${e.message}`
+      : e instanceof Error
+        ? e.message
+        : e,
+  );
   const prefix =
     "The AI explanation layer failed, so this answer was generated deterministically. ";
   if (e instanceof Anthropic.AuthenticationError)
@@ -182,6 +248,11 @@ function describeLlmError(e: unknown): string {
     return prefix + "The Anthropic API rate limit was reached.";
   if (e instanceof Anthropic.APIConnectionError)
     return prefix + "Could not reach the Anthropic API.";
+  if (e instanceof Anthropic.BadRequestError)
+    return (
+      prefix +
+      `The Anthropic API rejected the request (400): ${apiErrorMessage(e)}`
+    );
   if (e instanceof Anthropic.APIError)
     return prefix + `Anthropic API error (${e.status ?? "unknown"}).`;
   if (llmConfig().credentialHint === "sdk-default")
@@ -190,4 +261,10 @@ function describeLlmError(e: unknown): string {
       "No Anthropic credential was found. Run `ant auth login` or set ANTHROPIC_API_KEY."
     );
   return prefix + (e instanceof Error ? e.message : "");
+}
+
+/** The human-readable message from an API error body, if present. */
+function apiErrorMessage(e: InstanceType<typeof Anthropic.APIError>): string {
+  const body = e.error as { error?: { message?: string } } | undefined;
+  return (body?.error?.message ?? e.message).slice(0, 300);
 }

@@ -292,17 +292,15 @@ export async function getLiquidityStressMonitor() {
   if (!last || Date.now() - Date.parse(last) > 15 * 60_000) {
     void store
       .saveSnapshots(
-        rows
-          .slice(0, 40)
-          .map((r) => ({
-            kind: "pool_reserve",
-            ref: r.id,
-            data: {
-              reserveUsd: r.reserveUsd,
-              volume24h: r.volume.h24,
-              price: r.priceUsd,
-            },
-          })),
+        rows.slice(0, 40).map((r) => ({
+          kind: "pool_reserve",
+          ref: r.id,
+          data: {
+            reserveUsd: r.reserveUsd,
+            volume24h: r.volume.h24,
+            price: r.priceUsd,
+          },
+        })),
       )
       .catch(() => undefined);
   }

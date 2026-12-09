@@ -20,7 +20,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
-import type { AskResponse } from "@/lib/agent/types";
+import type { AskMode, AskResponse } from "@/lib/agent/types";
+import { usePrefs } from "@/components/layout/prefs-context";
+import { ASK_MODE_COPY, AskModeSelector } from "@/components/tidal/ask-mode";
 import { describeSource } from "@/lib/provenance";
 import { fmtDateTime, formatMetric, timeAgo } from "@/lib/format";
 import { apiFetch, useApi, type ApiError } from "@/lib/use-api";
@@ -188,6 +190,15 @@ export function AskClient() {
   }>("/api/status");
   const endRef = useRef<HTMLDivElement>(null);
   const started = useRef(false);
+  const { prefs, setPrefs } = usePrefs();
+  const mode = prefs.askMode;
+  const setMode = (m: AskMode) => {
+    setPrefs({ ...prefs, askMode: m });
+    void apiFetch("/api/prefs", {
+      method: "POST",
+      body: JSON.stringify({ askMode: m }),
+    }).catch(() => undefined);
+  };
 
   const ask = async (q: string) => {
     const question = q.trim();
@@ -211,7 +222,7 @@ export function AskClient() {
     try {
       const r = await apiFetch<AskResponse>("/api/agent/ask", {
         method: "POST",
-        body: JSON.stringify({ question, history }),
+        body: JSON.stringify({ question, history, mode }),
       });
       setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, r } : x)));
     } catch (e) {
@@ -260,7 +271,7 @@ export function AskClient() {
           ) : null
         }
       />
-      {llm && !llm.configured ? (
+      {llm && !llm.configured && mode !== "deterministic" ? (
         <div className="mb-4 rounded-2xl border border-warn/25 bg-warn-soft p-4 text-sm">
           <div className="font-medium text-warn">
             No LLM credential configured
@@ -313,10 +324,20 @@ export function AskClient() {
                 <>
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-[11px] text-subtle">
-                      <Badge tone={t.r.mode === "llm" ? "accent" : "neutral"}>
-                        {t.r.mode === "llm"
-                          ? "AI explanation"
-                          : "Deterministic answer"}
+                      <Badge
+                        tone={
+                          t.r.companion
+                            ? "info"
+                            : t.r.mode === "llm"
+                              ? "accent"
+                              : "neutral"
+                        }
+                      >
+                        {t.r.companion
+                          ? "AI + deterministic"
+                          : t.r.mode === "llm"
+                            ? "AI explanation"
+                            : "Deterministic answer"}
                       </Badge>
                       Generated {timeAgo(t.r.generatedAt)}
                     </div>
@@ -327,7 +348,29 @@ export function AskClient() {
                       payload={t.r}
                     />
                   </div>
-                  <Answer r={t.r} />
+                  {t.r.companion ? (
+                    <div className="grid gap-5 xl:grid-cols-2">
+                      <section aria-label="AI explanation" className="min-w-0">
+                        <h3 className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-accent-fg">
+                          <ASK_MODE_COPY.ai.icon className="size-3.5" /> AI
+                          explanation
+                        </h3>
+                        <Answer r={t.r} />
+                      </section>
+                      <section
+                        aria-label="Deterministic answer"
+                        className="min-w-0 border-t border-border pt-5 xl:border-l xl:border-t-0 xl:pl-5 xl:pt-0"
+                      >
+                        <h3 className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
+                          <ASK_MODE_COPY.deterministic.icon className="size-3.5" />{" "}
+                          Deterministic (numbers only)
+                        </h3>
+                        <Answer r={t.r.companion} />
+                      </section>
+                    </div>
+                  ) : (
+                    <Answer r={t.r} />
+                  )}
                   {t.r.answer.followUps.length ? (
                     <div className="mt-4 flex flex-wrap gap-2">
                       {t.r.answer.followUps.map((f) => (
@@ -362,14 +405,27 @@ export function AskClient() {
 
       <form
         className="sticky bottom-4 mt-6"
+        aria-describedby="ask-mode-help"
         onSubmit={(e) => {
           e.preventDefault();
           void ask(input);
         }}
       >
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-subtle">Answer mode</span>
+          <AskModeSelector
+            value={mode}
+            onChange={setMode}
+            aiAvailable={Boolean(llm?.configured)}
+            size="sm"
+          />
+          <span id="ask-mode-help" className="text-[11px] text-subtle">
+            {ASK_MODE_COPY[mode].description}
+          </span>
+        </div>
         <div
           className={cn(
-            "flex items-end gap-2 rounded-2xl border border-border-strong bg-surface-2/95 p-2 shadow-2xl shadow-black/40 backdrop-blur",
+            "flex items-end gap-2 rounded-2xl border border-border-strong bg-surface-2/95 p-2 shadow-2xl shadow-black/20 backdrop-blur",
             busy && "opacity-80",
           )}
         >

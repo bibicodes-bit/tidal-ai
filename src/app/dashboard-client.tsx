@@ -409,25 +409,21 @@ export function DashboardClient() {
                     Leading
                   </div>
                   <ChangeBars
-                    rows={d.leadingCategories
-                      .slice(0, 5)
-                      .map((c) => ({
-                        label: c.name,
-                        value: c.change24h,
-                        href: `/research?category=${c.id}`,
-                      }))}
+                    rows={d.leadingCategories.slice(0, 5).map((c) => ({
+                      label: c.name,
+                      value: c.change24h,
+                      href: `/research?category=${c.id}`,
+                    }))}
                   />
                   <div className="mb-2 mt-4 text-[11px] font-semibold uppercase tracking-wide text-subtle">
                     Lagging
                   </div>
                   <ChangeBars
-                    rows={d.laggingCategories
-                      .slice(0, 5)
-                      .map((c) => ({
-                        label: c.name,
-                        value: c.change24h,
-                        href: `/research?category=${c.id}`,
-                      }))}
+                    rows={d.laggingCategories.slice(0, 5).map((c) => ({
+                      label: c.name,
+                      value: c.change24h,
+                      href: `/research?category=${c.id}`,
+                    }))}
                   />
                 </>
               ) : null}

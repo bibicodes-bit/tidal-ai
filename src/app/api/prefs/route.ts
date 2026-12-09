@@ -11,6 +11,7 @@ const Body = z.object({
     .enum(["solana", "eth", "base", "bsc", "arbitrum"])
     .optional(),
   onboarded: z.boolean().optional(),
+  askMode: z.enum(["deterministic", "ai", "both"]).optional(),
 });
 
 export async function GET() {

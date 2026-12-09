@@ -202,12 +202,10 @@ export function templateAnswer(i: Intent, results: ToolResult[]): AskAnswer {
       .filter((x): x is Metric => Boolean(x));
   const points = (ms: Metric[]) =>
     ms.map((x) => ({ text: fm(x), metricKeys: [x.key] }));
-  const obsLines = obs
-    .slice(0, 5)
-    .map((x) => ({
-      text: `${x.severity.toUpperCase()}: ${x.title}`,
-      metricKeys: x.metrics.map((mm) => mm.key),
-    }));
+  const obsLines = obs.slice(0, 5).map((x) => ({
+    text: `${x.severity.toUpperCase()}: ${x.title}`,
+    metricKeys: x.metrics.map((mm) => mm.key),
+  }));
   const base: AskAnswer = {
     headline: "",
     body: "",
