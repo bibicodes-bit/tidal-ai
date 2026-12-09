@@ -1,0 +1,193 @@
+@import "tailwindcss";
+
+/*
+ * TIDAL design tokens. Two themes share one set of semantic names; the active
+ * theme is chosen by data-theme on <html> (set before first paint).
+ * Dark: deep navy surfaces, purple accent, electric-blue highlights.
+ * Light: cool white surfaces with deeper accents so text meets WCAG AA.
+ */
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-bg: var(--t-bg);
+  --color-surface: var(--t-surface);
+  --color-surface-2: var(--t-surface-2);
+  --color-surface-3: var(--t-surface-3);
+  --color-border: var(--t-border);
+  --color-border-strong: var(--t-border-strong);
+
+  --color-fg: var(--t-fg);
+  --color-muted: var(--t-muted);
+  --color-subtle: var(--t-subtle);
+
+  --color-accent: var(--t-accent);
+  --color-accent-soft: var(--t-accent-soft);
+  --color-accent-fg: var(--t-accent-fg);
+  --color-highlight: var(--t-highlight);
+  --color-highlight-soft: var(--t-highlight-soft);
+  --color-highlight-hover: var(--t-highlight-hover);
+  --color-on-highlight: var(--t-on-highlight);
+
+  --color-pos: var(--t-pos);
+  --color-pos-soft: var(--t-pos-soft);
+  --color-neg: var(--t-neg);
+  --color-neg-soft: var(--t-neg-soft);
+  --color-warn: var(--t-warn);
+  --color-warn-soft: var(--t-warn-soft);
+
+  --radius-card: 1rem;
+}
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --t-bg: #060a17;
+  --t-surface: #0b1224;
+  --t-surface-2: #101a33;
+  --t-surface-3: #16223f;
+  --t-border: #1d2a4a;
+  --t-border-strong: #2a3a63;
+  --t-fg: #e8ecf7;
+  --t-muted: #9aa6c3;
+  --t-subtle: #6f7c9c;
+  --t-accent: #8b7cf6;
+  --t-accent-soft: #8b7cf61f;
+  --t-accent-fg: #c4bbff;
+  --t-highlight: #3ba7ff;
+  --t-highlight-soft: #3ba7ff1f;
+  --t-highlight-hover: #62b8ff;
+  --t-on-highlight: #04101f;
+  --t-pos: #2fd486;
+  --t-pos-soft: #2fd4861f;
+  --t-neg: #ff5c7a;
+  --t-neg-soft: #ff5c7a1f;
+  --t-warn: #f5b544;
+  --t-warn-soft: #f5b5441f;
+  --t-glow-a: #3ba7ff0d;
+  --t-glow-b: #8b7cf60f;
+  --t-selection: #3ba7ff40;
+  /* Categorical series (fixed order) — validated vs #0b1224 */
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #9887ef;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --t-bg: #f4f6fb;
+  --t-surface: #ffffff;
+  --t-surface-2: #f1f4f9;
+  --t-surface-3: #e5eaf3;
+  --t-border: #dde3ee;
+  --t-border-strong: #c3cddf;
+  --t-fg: #0e1530;
+  --t-muted: #4b5675;
+  --t-subtle: #636e8c;
+  --t-accent: #6a5ae0;
+  --t-accent-soft: #6a5ae01a;
+  --t-accent-fg: #4f3fc4;
+  --t-highlight: #0b6fcf;
+  --t-highlight-soft: #0b6fcf14;
+  --t-highlight-hover: #095fb3;
+  --t-on-highlight: #ffffff;
+  --t-pos: #0a7a48;
+  --t-pos-soft: #0a7a481a;
+  --t-neg: #c8284a;
+  --t-neg-soft: #c8284a14;
+  --t-warn: #925a00;
+  --t-warn-soft: #d48a0a1f;
+  --t-glow-a: #0b6fcf0a;
+  --t-glow-b: #6a5ae00a;
+  --t-selection: #0b6fcf33;
+  /* Same hues; amber and lavender stepped darker for >=3:1 on white — validated vs #ffffff */
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #b27600;
+  --series-5: #e24d8b;
+  --series-6: #7f6ce6;
+}
+
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+body {
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  background-image:
+    radial-gradient(1200px 600px at 85% -10%, var(--t-glow-a), transparent 60%),
+    radial-gradient(900px 500px at -10% 10%, var(--t-glow-b), transparent 60%);
+  background-attachment: fixed;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: var(--t-selection);
+}
+
+*:focus-visible {
+  outline: 2px solid var(--color-highlight);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Thin scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--t-border-strong) transparent;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-fade-up {
+  animation: fade-up 0.35s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Solana wallet adapter modal: align with TIDAL theme */
+.wallet-adapter-modal-wrapper {
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border);
+  border-radius: 1rem !important;
+}
+.wallet-adapter-modal-title {
+  color: var(--color-fg) !important;
+}
+.wallet-adapter-button {
+  font-family: var(--font-sans) !important;
+}
+.wallet-adapter-modal-list .wallet-adapter-button {
+  color: var(--color-fg) !important;
+}
+.wallet-adapter-modal-list .wallet-adapter-button:hover {
+  background: var(--color-surface-2) !important;
+}
+.wallet-adapter-modal-button-close {
+  background: var(--color-surface-2) !important;
+}

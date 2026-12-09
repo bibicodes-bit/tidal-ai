@@ -1,0 +1,29 @@
+import type { NextRequest } from "next/server";
+import { z } from "zod";
+import { handle } from "@/lib/api";
+import { getOwner } from "@/lib/session";
+import { getStore } from "@/lib/store";
+
+const Body = z.object({
+  experience: z.enum(["beginner", "intermediate", "advanced"]).optional(),
+  showExplanations: z.boolean().optional(),
+  defaultNetwork: z
+    .enum(["solana", "eth", "base", "bsc", "arbitrum"])
+    .optional(),
+  onboarded: z.boolean().optional(),
+});
+
+export async function GET() {
+  return handle(async () => ({
+    prefs: await getStore().getPrefs(await getOwner()),
+  }));
+}
+
+export async function POST(req: NextRequest) {
+  return handle(async () => ({
+    prefs: await getStore().savePrefs(
+      await getOwner(),
+      Body.parse(await req.json()),
+    ),
+  }));
+}
