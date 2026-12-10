@@ -48,9 +48,9 @@ export function TidalBrand({ compact = false }: { compact?: boolean }) {
         )}
         style={{ animationDelay: "0.75s" }}
       >
-        AI-powered crypto market intelligence. Funding, open interest, liquidity
-        and onchain flows, explained in plain language and traced to their
-        sources.
+        An autonomous AI agent for crypto markets. It monitors funding, open
+        interest, liquidity and onchain flows, investigates what stands out, and
+        explains it in plain language, with every figure traced to its source.
       </p>
     </div>
   );

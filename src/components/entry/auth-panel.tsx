@@ -203,7 +203,7 @@ export function AuthPanel({
 
   return (
     <div
-      className="tidal-rise w-full max-w-[400px] rounded-3xl border border-[var(--t-glass-border)] bg-[var(--t-glass)] p-7 shadow-[0_24px_80px_-20px_rgb(0_0_0/0.55)] sm:p-8"
+      className="tidal-rise w-full max-w-[480px] rounded-3xl border border-[var(--t-glass-border)] bg-[var(--t-glass)] px-6 py-6 sm:px-8 sm:py-7 shadow-[0_24px_80px_-20px_rgb(0_0_0/0.55)]"
       style={{ animationDelay: "0.3s" }}
     >
       <h2 className="text-xl font-semibold tracking-tight">
@@ -238,7 +238,7 @@ export function AuthPanel({
         ) : null}
       </div>
 
-      <form onSubmit={(e) => void submit(e)} className="mt-6 space-y-4">
+      <form onSubmit={(e) => void submit(e)} className="mt-5 space-y-3">
         <div>
           <Label htmlFor="auth-email">Email</Label>
           <Input
@@ -306,7 +306,7 @@ export function AuthPanel({
 
       {mode !== "forgot" && (onGuest || onWallet) ? (
         <>
-          <div className="my-5 flex items-center gap-3 text-xs text-subtle">
+          <div className="my-4 flex items-center gap-3 text-xs text-subtle">
             <span className="h-px flex-1 bg-border" />
             or
             <span className="h-px flex-1 bg-border" />
@@ -326,7 +326,7 @@ export function AuthPanel({
             <button
               type="button"
               onClick={onWallet}
-              className="mt-2 flex w-full items-center justify-center gap-1.5 py-2 text-sm text-muted hover:text-fg"
+              className="mt-1 flex w-full items-center justify-center gap-1.5 py-1.5 text-sm text-muted hover:text-fg"
             >
               <Wallet className="size-4" /> Use a Solana wallet
             </button>
@@ -334,7 +334,7 @@ export function AuthPanel({
         </>
       ) : null}
 
-      <p className="mt-6 border-t border-border/70 pt-5 text-center text-sm text-muted">
+      <p className="mt-4 border-t border-border/70 pt-4 text-center text-sm text-muted">
         {mode === "signin" ? (
           <>
             New to TIDAL?{" "}

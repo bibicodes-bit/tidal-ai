@@ -210,8 +210,8 @@ export function OceanCanvas({ onUnavailable }: { onUnavailable: () => void }) {
       const dir = portrait
         ? [-0.13, 0.26, 1]
         : night
-          ? [0.067, 0.12, 1]
-          : [0.067, 0.2, 1];
+          ? [0, 0.12, 1]
+          : [0, 0.2, 1];
       const len = Math.hypot(dir[0], dir[1], dir[2]);
       gl.uniform3f(u("uLightDir"), dir[0] / len, dir[1] / len, dir[2] / len);
       // Apparent radius of the moon / sun in radians.
