@@ -223,7 +223,7 @@ export function WatchlistClient() {
     metrics: Record<string, { label: string; unit: string; kinds: Kind[] }>;
   }>("/api/rules");
   const alerts = useApi<Alerts>("/api/alerts", { refreshMs: 60_000 });
-  const session = useApi<{ wallet: string | null; storage: string }>(
+  const session = useApi<{ wallet: string | null; storage?: string }>(
     "/api/session",
   );
   const [open, setOpen] = useState<string | null>(null);
@@ -340,7 +340,11 @@ export function WatchlistClient() {
               to link your watchlist to your wallet address.
             </>
           )}
-          <span className="text-subtle">· storage: {session.data.storage}</span>
+          {session.data.storage ? (
+            <span className="text-subtle">
+              · storage: {session.data.storage}
+            </span>
+          ) : null}
         </p>
       ) : null}
 

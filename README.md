@@ -65,6 +65,7 @@ server-side except `NEXT_PUBLIC_SOLANA_RPC_URL`.
 | `TIDAL_MONITOR_INTERVAL_SECONDS` | No | In-process polling of monitoring rules (min 60) |
 | `CRON_SECRET` | No | Bearer token for `GET /api/cron/monitor` |
 | `TIDAL_RULES_JSON` | No | Override detection thresholds |
+| `TIDAL_ADMIN_WALLETS` | No | Wallets (comma-separated) that may see System status and detailed AI errors after wallet sign-in |
 | `COINGECKO_MAX_CONCURRENCY` | No | Upstream concurrency cap (default 8) |
 
 **Supabase:** run [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql)
@@ -73,7 +74,10 @@ on the server. Every table has row-level security enabled with no public
 policies, so the browser cannot reach the tables directly.
 
 **When something is missing, TIDAL says so.** Settings → System status lists
-each item. Pages that need an unavailable credential show what is missing
+each item. It is **admin-only**: shown in local development and, in
+production, to wallets listed in `TIDAL_ADMIN_WALLETS` after they sign in.
+Regular users see only what affects them (whether AI answers are on and how
+monitoring runs) and generic notices instead of setup or provider errors. Pages that need an unavailable credential show what is missing
 rather than substituting mock data.
 
 ## 4. Architecture

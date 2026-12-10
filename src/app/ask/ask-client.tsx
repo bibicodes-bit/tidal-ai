@@ -180,12 +180,13 @@ export function AskClient() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  // Model name and setup hints are only present for admins.
   const status = useApi<{
+    admin: boolean;
     llm: {
       configured: boolean;
-      provider: string | null;
-      model: string | null;
-      howToEnable: string | null;
+      model?: string | null;
+      howToEnable?: string | null;
     };
   }>("/api/status");
   const endRef = useRef<HTMLDivElement>(null);
@@ -250,6 +251,7 @@ export function AskClient() {
   }, [turns]);
 
   const llm = status.data?.llm;
+  const admin = Boolean(status.data?.admin);
   return (
     <div className="animate-fade-up">
       <PageHeader
@@ -265,13 +267,15 @@ export function AskClient() {
             >
               <Cpu className="size-3" />{" "}
               {llm.configured
-                ? `AI: ${llm.model}`
+                ? llm.model
+                  ? `AI: ${llm.model}`
+                  : "AI explanations on"
                 : "AI explanations off — deterministic mode"}
             </Badge>
           ) : null
         }
       />
-      {llm && !llm.configured && mode !== "deterministic" ? (
+      {admin && llm && !llm.configured && mode !== "deterministic" ? (
         <div className="mb-4 rounded-2xl border border-warn/25 bg-warn-soft p-4 text-sm">
           <div className="font-medium text-warn">
             No LLM credential configured

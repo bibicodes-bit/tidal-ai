@@ -26,10 +26,14 @@ export async function ask(
   opts: {
     experience?: "beginner" | "intermediate" | "advanced";
     mode?: AskMode;
+    /** Admins see the provider's error detail; everyone else a generic notice. */
+    detailedErrors?: boolean;
   } = {},
 ): Promise<AskResponse> {
   const mode = opts.mode ?? "ai";
   const experience = opts.experience ?? "beginner";
+  const explain = (e: unknown) =>
+    describeLlmError(e, opts.detailedErrors ?? false);
 
   if (mode === "deterministic") {
     return { ...(await runDeterministic(question)), requestedMode: mode };
@@ -52,7 +56,7 @@ export async function ask(
     return {
       ...det,
       requestedMode: mode,
-      notice: ai ? describeLlmError(ai.error) : NO_LLM_NOTICE,
+      notice: ai ? explain(ai.error) : NO_LLM_NOTICE,
     };
   }
 
@@ -72,13 +76,16 @@ export async function ask(
     return {
       ...(await runDeterministic(question)),
       requestedMode: mode,
-      notice: describeLlmError(e),
+      notice: explain(e),
     };
   }
 }
 
 const NO_LLM_NOTICE =
-  "AI explanations are off because no LLM credential is configured. Answers below are generated deterministically from CoinGecko data.";
+  "AI explanations aren't enabled on this server, so this answer was generated deterministically from CoinGecko data.";
+
+const GENERIC_LLM_FAILURE =
+  "AI explanations are temporarily unavailable, so this answer was generated deterministically from CoinGecko data.";
 
 /** A tool runner with its own result list, so parallel paths never share data. */
 function toolRunner() {
@@ -227,7 +234,7 @@ function finalise(x: {
   };
 }
 
-function describeLlmError(e: unknown): string {
+function describeLlmError(e: unknown, detailed: boolean): string {
   // Server log only: status and the API's error message (never credentials).
   console.warn(
     "[tidal] AI explanation failed:",
@@ -237,6 +244,7 @@ function describeLlmError(e: unknown): string {
         ? e.message
         : e,
   );
+  if (!detailed) return GENERIC_LLM_FAILURE;
   const prefix =
     "The AI explanation layer failed, so this answer was generated deterministically. ";
   if (e instanceof Anthropic.AuthenticationError)

@@ -11,11 +11,19 @@ export function monitoringStatus() {
           : ("on_demand" as const),
     intervalSeconds: interval > 0 ? interval : null,
     cronConfigured: cron,
+    // User-facing: no configuration details.
     description:
       interval > 0
         ? `Rules are checked by periodic polling every ${Math.round(interval / 60)} minute(s) while the server runs. This is not live streaming.`
         : cron
-          ? "Rules are checked when the scheduled cron endpoint runs (periodic polling). This is not live streaming."
-          : "Automatic checks are off. Use “Check now” or set TIDAL_MONITOR_INTERVAL_SECONDS / CRON_SECRET.",
+          ? "Rules are checked when the scheduled job runs (periodic polling). This is not live streaming."
+          : "Automatic checks are off on this server. Use “Check rules now” to run your rules.",
   };
+}
+
+/** Admin-only: how to turn automatic checks on. */
+export function monitoringSetupHint(): string | null {
+  return monitoringStatus().mode === "on_demand"
+    ? "Set TIDAL_MONITOR_INTERVAL_SECONDS (long-running server) or CRON_SECRET with a scheduler calling /api/cron/monitor."
+    : null;
 }

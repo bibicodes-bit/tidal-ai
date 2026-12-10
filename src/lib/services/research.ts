@@ -1,4 +1,5 @@
 import "server-only";
+import { fmtUsd } from "../format";
 import {
   getCategories,
   getCoin,
@@ -331,20 +332,25 @@ export async function researchCoin(id: string) {
     developments.push(
       `${c.name} is currently on CoinGecko's trending list (search activity).`,
     );
-  if (und)
+  if (und && isNum(und.open_interest))
     developments.push(
-      `Derivatives: aggregate open interest $${(und.open_interest ?? 0).toLocaleString("en-US", { maximumFractionDigits: 0 })}, ${isNum(und.open_interest_change_percentage_24h) ? `${und.open_interest_change_percentage_24h.toFixed(1)}% over 24h` : "24h change unavailable"}.`,
+      isNum(und.open_interest_change_percentage_24h)
+        ? (() => {
+            const move = describeMove(und.open_interest_change_percentage_24h);
+            return `Derivatives: aggregate open interest ${move} over 24h ${move === "was unchanged" ? "at" : "to"} ${fmtUsd(und.open_interest)}.`;
+          })()
+        : `Derivatives: aggregate open interest is ${fmtUsd(und.open_interest)} (24h change unavailable).`,
     );
   if (primary && isNum(primary.market_cap_change_24h))
     developments.push(
-      `Its primary category (${primary.name}) moved ${primary.market_cap_change_24h.toFixed(2)}% in 24h.`,
+      `Its primary category (${primary.name}) market cap ${describeMove(primary.market_cap_change_24h)} in 24h.`,
     );
   if (
     isNum(md?.price_change_percentage_24h) &&
     Math.abs(md!.price_change_percentage_24h!) > 10
   )
     developments.push(
-      `Price moved ${md!.price_change_percentage_24h!.toFixed(1)}% in the last 24h.`,
+      `Price ${describeMove(md!.price_change_percentage_24h!)} in the last 24h.`,
     );
 
   return {
@@ -557,4 +563,11 @@ export async function compareAssets(ids: string[], days = 90) {
     source: metaSrc(mk.meta),
     days,
   };
+}
+
+/** "rose 7.7%" / "fell 2.1%" / "was unchanged" — direction in words, magnitude unsigned. */
+export function describeMove(pct: number, decimals = 1): string {
+  const v = Number(pct.toFixed(decimals));
+  if (v === 0) return "was unchanged";
+  return `${v > 0 ? "rose" : "fell"} ${Math.abs(v).toFixed(decimals)}%`;
 }

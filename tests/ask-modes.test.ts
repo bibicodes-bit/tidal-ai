@@ -114,13 +114,24 @@ describe("Ask TIDAL answer modes", () => {
     const r = await ask("market today?", [], { mode: "both" });
     expect(r.mode).toBe("deterministic");
     expect(r.companion).toBeUndefined();
-    expect(r.notice).toMatch(/no LLM credential/i);
+    expect(r.notice).toMatch(/aren't enabled on this server/i);
+    expect(r.notice).not.toMatch(/ANTHROPIC|ant auth/);
   });
 
-  it("ai mode falls back to deterministic with a notice when the AI call fails", async () => {
-    run.mockRejectedValue(new Error("boom"));
+  it("ai mode falls back with a generic notice for regular users", async () => {
+    run.mockRejectedValue(new Error("boom: internal detail"));
     const r = await ask("market today?", [], { mode: "ai" });
     expect(r.mode).toBe("deterministic");
-    expect(r.notice).toMatch(/failed/i);
+    expect(r.notice).toMatch(/temporarily unavailable/i);
+    expect(r.notice).not.toContain("internal detail");
+  });
+
+  it("admins see the underlying AI error detail", async () => {
+    run.mockRejectedValue(new Error("boom: internal detail"));
+    const r = await ask("market today?", [], {
+      mode: "ai",
+      detailedErrors: true,
+    });
+    expect(r.notice).toContain("internal detail");
   });
 });

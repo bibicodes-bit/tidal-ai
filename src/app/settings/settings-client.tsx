@@ -22,7 +22,16 @@ interface Prefs {
   onboarded: boolean;
   askMode: "deterministic" | "ai" | "both";
 }
-interface Status {
+/** Everyone receives this minimal view from /api/status. */
+interface PublicStatus {
+  admin: false;
+  llm: { configured: boolean };
+  monitoring: { mode: string; description: string };
+}
+
+/** Admins (local dev or listed wallets) receive the full view. */
+interface AdminStatus {
+  admin: true;
   coingecko: {
     configured: boolean;
     plan: string;
@@ -38,9 +47,11 @@ interface Status {
     howToEnable: string | null;
   };
   storage: { kind: string; supabaseConfigured: boolean };
-  monitoring: { mode: string; description: string };
+  monitoring: { mode: string; description: string; setupHint: string | null };
   sessionSecretConfigured: boolean;
 }
+
+type Status = PublicStatus | AdminStatus;
 
 function Row({
   ok,
@@ -85,6 +96,7 @@ export function SettingsClient() {
   };
   const p = prefs.data?.prefs;
   const s = status.data;
+  const admin = s?.admin ? s : null;
 
   return (
     <div className="animate-fade-up">
@@ -92,9 +104,13 @@ export function SettingsClient() {
         icon={<Settings className="size-5" />}
         eyebrow="Account"
         title="Settings"
-        description="Preferences and the status of TIDAL's data, AI and storage configuration."
+        description={
+          admin
+            ? "Preferences and the status of TIDAL's data, AI and storage configuration."
+            : "Your appearance, answer and display preferences."
+        }
       />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className={admin ? "grid gap-6 lg:grid-cols-2" : "max-w-2xl"}>
         <Card>
           <CardHeader>
             <div>
@@ -186,67 +202,73 @@ export function SettingsClient() {
             )}
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader>
-            <div>
-              <CardTitle>System status</CardTitle>
-              <CardDescription>
-                Configuration checks. Secret values are never shown.
-              </CardDescription>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {!s ? (
-              <LoadingGrid rows={1} cols={1} />
-            ) : (
-              <ul className="divide-y divide-border">
-                <Row
-                  ok={s.coingecko.configured && s.coingecko.reachable}
-                  label={`CoinGecko API (${s.coingecko.plan})`}
-                  detail={
-                    s.coingecko.configured
-                      ? s.coingecko.reachable
-                        ? `Connected · ${s.coingecko.rateLimitPerMinute ?? "?"} requests/min · ${s.coingecko.remainingMonthlyCalls?.toLocaleString() ?? "?"} monthly credits remaining`
-                        : "Key configured but the API could not be reached."
-                      : "COINGECKO_API_KEY is not set in .env.local."
-                  }
-                />
-                <Row
-                  ok={s.llm.configured}
-                  label="AI explanations (Ask TIDAL)"
-                  detail={
-                    s.llm.configured
-                      ? `${s.llm.provider} · ${s.llm.model}`
-                      : `Off — answers are deterministic. ${s.llm.howToEnable ?? ""}`
-                  }
-                />
-                <Row
-                  ok={s.storage.supabaseConfigured}
-                  label={`Storage: ${s.storage.kind}`}
-                  detail={
-                    s.storage.supabaseConfigured
-                      ? "Supabase Postgres"
-                      : "Local JSON file (.data/tidal.json) — fine for development. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY for production."
-                  }
-                />
-                <Row
-                  ok={s.monitoring.mode !== "on_demand"}
-                  label={`Monitoring: ${s.monitoring.mode.replace("_", " ")}`}
-                  detail={s.monitoring.description}
-                />
-                <Row
-                  ok={s.sessionSecretConfigured}
-                  label="Session signing secret"
-                  detail={
-                    s.sessionSecretConfigured
-                      ? "TIDAL_SESSION_SECRET is set."
-                      : "TIDAL_SESSION_SECRET is not set — a temporary secret is used, so sessions reset when the server restarts. Set a random 32+ character value."
-                  }
-                />
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+        {admin ? (
+          <Card>
+            <CardHeader>
+              <div>
+                <CardTitle>System status</CardTitle>
+                <CardDescription>
+                  Admin only. Configuration checks; secret values are never
+                  shown.
+                </CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {(() => {
+                const s = admin;
+                return (
+                  <ul className="divide-y divide-border">
+                    <Row
+                      ok={s.coingecko.configured && s.coingecko.reachable}
+                      label={`CoinGecko API (${s.coingecko.plan})`}
+                      detail={
+                        s.coingecko.configured
+                          ? s.coingecko.reachable
+                            ? `Connected · ${s.coingecko.rateLimitPerMinute ?? "?"} requests/min · ${s.coingecko.remainingMonthlyCalls?.toLocaleString() ?? "?"} monthly credits remaining`
+                            : "Key configured but the API could not be reached."
+                          : "COINGECKO_API_KEY is not set in .env.local."
+                      }
+                    />
+                    <Row
+                      ok={s.llm.configured}
+                      label="AI explanations (Ask TIDAL)"
+                      detail={
+                        s.llm.configured
+                          ? `${s.llm.provider} · ${s.llm.model}`
+                          : `Off — answers are deterministic. ${s.llm.howToEnable ?? ""}`
+                      }
+                    />
+                    <Row
+                      ok={s.storage.supabaseConfigured}
+                      label={`Storage: ${s.storage.kind}`}
+                      detail={
+                        s.storage.supabaseConfigured
+                          ? "Supabase Postgres"
+                          : "Local JSON file (.data/tidal.json) — fine for development. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY for production."
+                      }
+                    />
+                    <Row
+                      ok={s.monitoring.mode !== "on_demand"}
+                      label={`Monitoring: ${s.monitoring.mode.replace("_", " ")}`}
+                      detail={[s.monitoring.description, s.monitoring.setupHint]
+                        .filter(Boolean)
+                        .join(" ")}
+                    />
+                    <Row
+                      ok={s.sessionSecretConfigured}
+                      label="Session signing secret"
+                      detail={
+                        s.sessionSecretConfigured
+                          ? "TIDAL_SESSION_SECRET is set."
+                          : "TIDAL_SESSION_SECRET is not set — a temporary secret is used, so sessions reset when the server restarts. Set a random 32+ character value."
+                      }
+                    />
+                  </ul>
+                );
+              })()}
+            </CardContent>
+          </Card>
+        ) : null}
       </div>
     </div>
   );
