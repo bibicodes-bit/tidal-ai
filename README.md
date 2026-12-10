@@ -173,7 +173,7 @@ as the rest of the app.
   - on demand with **Check rules now**,
   - every `TIDAL_MONITOR_INTERVAL_SECONDS` via `src/instrumentation.ts` (long-running servers),
   - or by a scheduler calling `GET /api/cron/monitor` with `Authorization: Bearer $CRON_SECRET`.
-    [`vercel.json`](vercel.json) schedules it every 15 minutes on Vercel.
+    [`vercel.json`](vercel.json) schedules it once a day on Vercel (the limit on the free Hobby plan; Pro allows more often).
 
   The UI shows the active mode. Each alert records its data source and retrieval time.
 
@@ -197,7 +197,7 @@ and token usage. Cost controls: prompt caching across steps, trimmed oversized
 tool results, step and tool budgets. Admins can also start a run manually.
 Without an AI credential it writes a clearly labelled automated digest of the
 top detections instead. Deployed on Vercel, `vercel.json` schedules
-`/api/cron/analyst`.
+`/api/cron/analyst` once a day (Hobby plan limit).
 
 ## Accounts and profiles
 
