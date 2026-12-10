@@ -178,6 +178,21 @@ export const supabaseStore: Store = {
     check(await db().from("monitor_rules").update(p).eq("id", id));
   },
 
+  async claimTrigger(id, nowIso, cooldownMinutes) {
+    const cutoff = new Date(
+      Date.parse(nowIso) - cooldownMinutes * 60_000,
+    ).toISOString();
+    const rows = check(
+      await db()
+        .from("monitor_rules")
+        .update({ last_triggered_at: nowIso })
+        .eq("id", id)
+        .or(`last_triggered_at.is.null,last_triggered_at.lte."${cutoff}"`)
+        .select("id"),
+    );
+    return rows.length > 0;
+  },
+
   async listAlerts(owner, limit = 50) {
     return check(
       await db()

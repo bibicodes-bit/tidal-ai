@@ -68,10 +68,15 @@ server-side except `NEXT_PUBLIC_SOLANA_RPC_URL`.
 | `TIDAL_ADMIN_WALLETS` | No | Wallets (comma-separated) that may see System status and detailed AI errors after wallet sign-in |
 | `COINGECKO_MAX_CONCURRENCY` | No | Upstream concurrency cap (default 8) |
 
-**Supabase:** run [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql)
-in the SQL editor, then set the two variables. The service-role key is used only
-on the server. Every table has row-level security enabled with no public
-policies, so the browser cannot reach the tables directly.
+**Supabase:** in the SQL editor run, in order,
+[`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) and
+[`supabase/migrations/0002_service_role_grants.sql`](supabase/migrations/0002_service_role_grants.sql),
+then set the two variables. Newer Supabase projects do not grant table access
+to API roles automatically; `0002` grants it to the server (service) role only.
+The secret/service-role key is used only on the server. Every table has
+row-level security enabled with no public policies, and the browser-facing keys
+have no table privileges, so the browser cannot reach the tables directly.
+If saving fails with "permission denied for table …", run `0002`.
 
 **When something is missing, TIDAL says so.** Settings → System status lists
 each item. It is **admin-only**: shown in local development and, in

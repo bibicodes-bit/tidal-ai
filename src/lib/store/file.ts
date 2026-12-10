@@ -40,7 +40,9 @@ const EMPTY: DB = {
   snapshots: [],
   prefs: {},
 };
-const FILE = path.join(process.cwd(), ".data", "tidal.json");
+const FILE =
+  process.env.TIDAL_DATA_FILE ??
+  path.join(process.cwd(), ".data", "tidal.json");
 const MAX_SNAPSHOTS = 20_000;
 const MAX_ALERTS = 2_000;
 
@@ -135,6 +137,21 @@ export const fileStore: Store = {
     return mutate((db) => {
       const r = db.rules.find((x) => x.id === id);
       if (r) Object.assign(r, patch);
+    });
+  },
+
+  claimTrigger(id, nowIso, cooldownMinutes) {
+    return mutate((db) => {
+      const r = db.rules.find((x) => x.id === id);
+      if (!r) return false;
+      if (
+        r.lastTriggeredAt &&
+        Date.parse(nowIso) - Date.parse(r.lastTriggeredAt) <
+          cooldownMinutes * 60_000
+      )
+        return false;
+      r.lastTriggeredAt = nowIso;
+      return true;
     });
   },
 

@@ -284,6 +284,10 @@ export async function runMonitor(opts: { owner?: string } = {}) {
         rule.cooldownMinutes * 60_000
     )
       continue;
+    // Atomic claim: if a concurrent run (cron + "Check now", or another
+    // instance) already alerted within the cooldown, skip.
+    if (!(await store.claimTrigger(rule.id, now, rule.cooldownMinutes)))
+      continue;
     const meta = METRIC_LABELS[rule.metric];
     const text = describeAlert(rule.metric, op, value, threshold, isDelta);
     await store.saveAlert({
@@ -298,7 +302,6 @@ export async function runMonitor(opts: { owner?: string } = {}) {
       triggeredAt: now,
       read: false,
     });
-    await store.updateRuleState(rule.id, { lastTriggeredAt: now });
     triggered++;
   }
   return { checked: rules.length, triggered, errors };

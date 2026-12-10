@@ -128,6 +128,17 @@ export interface Store {
     >,
   ): Promise<void>;
 
+  /**
+   * Atomically claim the right to alert for a rule: stamps lastTriggeredAt
+   * only if the rule has not triggered within its cooldown. Returns false if
+   * another run already claimed it, so concurrent checks never double-alert.
+   */
+  claimTrigger(
+    id: string,
+    nowIso: string,
+    cooldownMinutes: number,
+  ): Promise<boolean>;
+
   listAlerts(owner: string, limit?: number): Promise<AlertRecord[]>;
   saveAlert(alert: Omit<AlertRecord, "id">): Promise<AlertRecord>;
   markAlertsRead(owner: string): Promise<void>;
