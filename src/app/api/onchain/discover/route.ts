@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { handle, num } from "@/lib/api";
 import type { MegafilterParams } from "@/lib/coingecko/endpoints";
+import { NETWORK_IDS } from "@/lib/services/onchain";
 import { discoverPools } from "@/lib/services/onchain";
 
 const NUMERIC = [
@@ -47,7 +48,7 @@ const CHECKS = new Set([
   "on_coingecko",
   "has_social",
 ]);
-const NETWORKS = new Set(["solana", "eth", "base", "bsc", "arbitrum"]);
+const NETWORKS = new Set<string>(NETWORK_IDS);
 
 export async function GET(req: NextRequest) {
   return handle(() => {

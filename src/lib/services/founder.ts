@@ -4,7 +4,7 @@ import { CoinGeckoError } from "../coingecko/client";
 import { percentileRank } from "../analytics/math";
 import { derivedMetric, type Metric, type Source } from "../provenance";
 import { getCexLiquidity } from "./liquidity";
-import { buildTokenReport } from "./onchain";
+import { buildTokenReport, isEvmAddress, isSolanaAddress } from "./onchain";
 import { compareAssets, researchCoin } from "./research";
 
 /**
@@ -64,17 +64,34 @@ export async function founderReport(input: {
       liquidity: null,
       comparison: null,
       onchainPeers: peers,
+      unlistedPeers: [] as string[],
       position: [] as Metric[],
       notes: notes(),
     };
   }
 
   const research = await researchCoin(coinId);
-  const peerIds = (
-    input.peers?.length ? input.peers : research.competitors.map((c) => c.id)
-  )
-    .filter((p) => p !== coinId)
-    .slice(0, 5);
+  // Competitors given as contract addresses are resolved to their CoinGecko
+  // listing (same as the main token). Unlisted ones can't be compared on
+  // coin market data, so they are returned separately rather than dropped.
+  const unlistedPeers: string[] = [];
+  const resolved = input.peers?.length
+    ? await Promise.all(
+        input.peers.slice(0, 5).map(async (p) => {
+          if (!(isSolanaAddress(p) || isEvmAddress(p))) return p;
+          const t = await onchainToken(input.network ?? "solana", p).catch(
+            () => null,
+          );
+          const id = t?.data.data.attributes.coingecko_coin_id;
+          if (id) return id;
+          unlistedPeers.push(p);
+          return null;
+        }),
+      )
+    : research.competitors.map((c) => c.id);
+  const peerIds = [
+    ...new Set(resolved.filter((p): p is string => Boolean(p) && p !== coinId)),
+  ].slice(0, 5);
   const [liquidity, comparison, peerMarkets] = await Promise.all([
     getCexLiquidity(coinId).catch(() => null),
     compareAssets([coinId, ...peerIds], 365).catch(() => null),
@@ -139,6 +156,7 @@ export async function founderReport(input: {
     liquidity,
     comparison,
     onchainPeers: null,
+    unlistedPeers,
     position,
     notes: notes(),
   };

@@ -114,6 +114,8 @@ export function shortAddr(a: string | null | undefined, n = 4): string {
 
 /** Metric keys that describe a change (signed, coloured) rather than a level such as dominance or a share. */
 export function isChangeMetric(key: string): boolean {
+  // Percentile ranks are levels (0–100), never signed changes.
+  if (/percentile/.test(key)) return false;
   return /change|perf|rel_|return|delta|growth|basis|funding|weighted_24h|pnl/.test(
     key,
   );

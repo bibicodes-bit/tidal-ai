@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
+import { NETWORK_IDS } from "@/lib/services/onchain";
 import { handle, HttpError } from "@/lib/api";
 import { METRIC_LABELS } from "@/lib/services/monitor";
 import { getOwner } from "@/lib/session";
@@ -10,7 +11,7 @@ const Body = z.object({
   name: z.string().min(1).max(120),
   kind: z.enum(["coin", "token", "pool", "category", "underlying"]),
   ref: z.string().min(1).max(120),
-  network: z.string().max(40).optional().nullable(),
+  network: z.enum(NETWORK_IDS).optional().nullable(),
   label: z.string().min(1).max(120),
   metric: z.enum([
     "price_change_24h",

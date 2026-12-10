@@ -48,6 +48,15 @@ const n = (v: unknown) =>
       ? Number(v)
       : null;
 
+/** Network ids TIDAL accepts anywhere a network is supplied. */
+export const NETWORK_IDS = [
+  "solana",
+  "eth",
+  "base",
+  "bsc",
+  "arbitrum",
+] as const;
+
 export const SUPPORTED_NETWORKS = [
   { id: "solana", label: "Solana" },
   { id: "eth", label: "Ethereum" },

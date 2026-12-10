@@ -9,6 +9,20 @@ import {
 import * as S from "./schemas";
 
 /**
+ * Validates a network id before it is placed in a URL path, so a stored or
+ * user-supplied value can never change which CoinGecko endpoint is called.
+ */
+export function networkSegment(network: string): string {
+  if (!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(network))
+    throw new CoinGeckoError(
+      "BAD_REQUEST",
+      "Invalid network id.",
+      "/onchain/networks/{network}",
+    );
+  return encodeURIComponent(network);
+}
+
+/**
  * Typed, validated wrappers for every CoinGecko endpoint TIDAL uses.
  * Each was verified against live responses on the configured plan.
  * TTLs are chosen to respect the upstream cache/update frequency.
@@ -186,7 +200,7 @@ export const megafilter = (p: MegafilterParams) =>
 
 export const newPools = (network: string, page = 1) =>
   getValidated(
-    `/onchain/networks/${network}/new_pools`,
+    `/onchain/networks/${networkSegment(network)}/new_pools`,
     S.PoolListSchema,
     { page, include: "base_token,quote_token,dex" },
     60,
@@ -194,7 +208,7 @@ export const newPools = (network: string, page = 1) =>
 
 export const trendingPools = (network: string, duration = "24h") =>
   getValidated(
-    `/onchain/networks/${network}/trending_pools`,
+    `/onchain/networks/${networkSegment(network)}/trending_pools`,
     S.PoolListSchema,
     { duration, include: "base_token,quote_token,dex" },
     120,
@@ -202,7 +216,7 @@ export const trendingPools = (network: string, duration = "24h") =>
 
 export const topPools = (network: string, page = 1) =>
   getValidated(
-    `/onchain/networks/${network}/pools`,
+    `/onchain/networks/${networkSegment(network)}/pools`,
     S.PoolListSchema,
     { page, include: "base_token,quote_token,dex" },
     120,
@@ -210,7 +224,7 @@ export const topPools = (network: string, page = 1) =>
 
 export const poolsMulti = (network: string, addresses: string[]) =>
   getValidated(
-    `/onchain/networks/${network}/pools/multi/${addresses.map(encodeURIComponent).join(",")}`,
+    `/onchain/networks/${networkSegment(network)}/pools/multi/${addresses.map(encodeURIComponent).join(",")}`,
     S.PoolListSchema,
     { include: "base_token,quote_token,dex" },
     60,
@@ -223,7 +237,7 @@ export const poolOhlcv = (
   limit = 30,
 ) =>
   getValidated(
-    `/onchain/networks/${network}/pools/${encodeURIComponent(pool)}/ohlcv/${timeframe}`,
+    `/onchain/networks/${networkSegment(network)}/pools/${encodeURIComponent(pool)}/ohlcv/${timeframe}`,
     S.OhlcvSchema,
     { limit, currency: "usd" },
     300,
@@ -231,7 +245,7 @@ export const poolOhlcv = (
 
 export const onchainToken = (network: string, address: string) =>
   getValidated(
-    `/onchain/networks/${network}/tokens/${encodeURIComponent(address)}`,
+    `/onchain/networks/${networkSegment(network)}/tokens/${encodeURIComponent(address)}`,
     S.OnchainTokenSchema,
     undefined,
     60,
@@ -239,7 +253,7 @@ export const onchainToken = (network: string, address: string) =>
 
 export const tokenInfo = (network: string, address: string) =>
   getValidated(
-    `/onchain/networks/${network}/tokens/${encodeURIComponent(address)}/info`,
+    `/onchain/networks/${networkSegment(network)}/tokens/${encodeURIComponent(address)}/info`,
     S.TokenInfoSchema,
     undefined,
     600,
@@ -247,7 +261,7 @@ export const tokenInfo = (network: string, address: string) =>
 
 export const tokenPools = (network: string, address: string) =>
   getValidated(
-    `/onchain/networks/${network}/tokens/${encodeURIComponent(address)}/pools`,
+    `/onchain/networks/${networkSegment(network)}/tokens/${encodeURIComponent(address)}/pools`,
     S.PoolListSchema,
     { include: "base_token,quote_token,dex", sort: "h24_volume_usd_desc" },
     120,
@@ -255,7 +269,7 @@ export const tokenPools = (network: string, address: string) =>
 
 export const topHolders = (network: string, address: string) =>
   getValidated(
-    `/onchain/networks/${network}/tokens/${encodeURIComponent(address)}/top_holders`,
+    `/onchain/networks/${networkSegment(network)}/tokens/${encodeURIComponent(address)}/top_holders`,
     S.TopHoldersSchema,
     undefined,
     600,
@@ -263,7 +277,7 @@ export const topHolders = (network: string, address: string) =>
 
 export const holdersChart = (network: string, address: string) =>
   getValidated(
-    `/onchain/networks/${network}/tokens/${encodeURIComponent(address)}/holders_chart`,
+    `/onchain/networks/${networkSegment(network)}/tokens/${encodeURIComponent(address)}/holders_chart`,
     S.HoldersChartSchema,
     { days: 30 },
     1800,

@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { NETWORK_IDS } from "../services/onchain";
 import type { Metric, Observation, Source } from "../provenance";
 import {
   getDerivativesOverview,
@@ -285,9 +286,7 @@ export const TOOLS = [
     description:
       "Onchain token investigation for a contract address: price, FDV, volume, liquidity and pool health, holder count and concentration, mint/freeze authority, honeypot check, GeckoTerminal score and a transparent risk assessment.",
     input: z.object({
-      network: z
-        .enum(["solana", "eth", "base", "bsc", "arbitrum"])
-        .default("solana"),
+      network: z.enum(NETWORK_IDS).default("solana"),
       address: z.string().min(32).max(64),
     }),
     async run({ network, address }) {

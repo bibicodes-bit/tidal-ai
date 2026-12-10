@@ -17,6 +17,7 @@ import {
   PageHeader,
   SectionTitle,
 } from "@/components/tidal/primitives";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -75,9 +76,19 @@ interface Founder {
       volatility: number | null;
       drawdown: number | null;
     }[];
-    assets: { id: string; symbol: string }[];
+    assets: {
+      id: string;
+      symbol: string;
+      name: string;
+      marketCap: number | null;
+      volume24h: number | null;
+      change7d: number | null;
+      change30d: number | null;
+    }[];
     methodology: string;
   } | null;
+  /** Competitor addresses with no CoinGecko listing (listed-coin mode). */
+  unlistedPeers?: string[];
   onchainPeers:
     | (
         | {
@@ -141,15 +152,21 @@ ${sources.map((s) => `- ${describeSource(s)}`).join("\n")}
 
 function Picker() {
   const router = useRouter();
-  const [mode, setMode] = useState<"coin" | "address">("coin");
+  // Start from the URL so a shared or reloaded report shows its own inputs.
+  const sp = useSearchParams();
+  const [mode, setMode] = useState<"coin" | "address">(
+    sp.get("address") ? "address" : "coin",
+  );
   const [q, setQ] = useState("");
   const [found, setRes] = useState<
     { id: string; name: string; symbol: string }[]
   >([]);
   const res = mode === "coin" && q.trim().length >= 2 ? found : [];
-  const [network, setNetwork] = useState("solana");
-  const [addr, setAddr] = useState("");
-  const [peers, setPeers] = useState("");
+  const [network, setNetwork] = useState(sp.get("network") ?? "solana");
+  const [addr, setAddr] = useState(sp.get("address") ?? "");
+  const [peers, setPeers] = useState(
+    (sp.get("peers") ?? "").split(",").filter(Boolean).join(", "),
+  );
   useEffect(() => {
     if (mode !== "coin" || q.trim().length < 2) return;
     const t = setTimeout(
@@ -205,11 +222,12 @@ function Picker() {
                     key={c.id}
                     type="button"
                     className="block w-full px-4 py-2 text-left text-sm hover:bg-surface-3"
-                    onClick={() =>
+                    onClick={() => {
+                      setQ("");
                       router.push(
                         `/founder?coin=${c.id}${peerParam ? `&peers=${peerParam}` : ""}`,
-                      )
-                    }
+                      );
+                    }}
                   >
                     {c.name}{" "}
                     <span className="text-xs text-subtle">{c.symbol}</span>
@@ -255,13 +273,19 @@ function Picker() {
         )}
         <div>
           <Label>
-            Optional: competitors you want to compare against (CoinGecko ids, or
-            contract addresses for unlisted tokens; up to 5)
+            {mode === "coin"
+              ? "Optional: competitors to compare against — CoinGecko ids, comma-separated (up to 5)"
+              : "Optional: competitors to compare against — token contract addresses on the same network, comma-separated (up to 5)"}
           </Label>
           <Input
             value={peers}
             onChange={(e) => setPeers(e.target.value)}
-            placeholder="e.g. jupiter-exchange-solana, raydium"
+            aria-label="Competitors"
+            placeholder={
+              mode === "coin"
+                ? "e.g. jupiter-exchange-solana, raydium"
+                : "e.g. EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm"
+            }
           />
         </div>
       </CardContent>
@@ -284,6 +308,23 @@ export function FounderClient() {
   const m = (k: string) => r?.research?.metrics.find((x) => x.key === k);
   const label = (id: string) =>
     r?.comparison?.assets.find((a) => a.id === id)?.symbol ?? id;
+  const chosenPeers = Boolean(sp.get("peers"));
+  /** Rows for the comparison table: the project first, then its comparison set,
+   *  in the order compared. Ids CoinGecko did not recognise are kept and flagged. */
+  const compareRows = r?.comparison
+    ? r.comparison.series.map((s) => {
+        const a = r.comparison!.assets.find((x) => x.id === s.id);
+        const last = [...s.points].reverse().find((p) => p.v !== null)?.v;
+        return {
+          id: s.id,
+          asset: a ?? null,
+          self: s.id === r.coin?.id,
+          return1y: typeof last === "number" ? last - 100 : null,
+          volatility: s.volatility,
+          drawdown: s.drawdown,
+        };
+      })
+    : null;
 
   return (
     <div className="animate-fade-up">
@@ -426,68 +467,131 @@ export function FounderClient() {
                   </CardContent>
                 </Card>
               ) : null}
-              <section>
-                <SectionTitle>Competitor comparison</SectionTitle>
-                <div className="overflow-x-auto rounded-2xl border border-border">
-                  <table className="w-full min-w-[720px] text-sm">
-                    <thead className="bg-surface-2/70 text-left text-[11px] uppercase tracking-wide text-subtle">
-                      <tr>
-                        <th className="px-4 py-3 font-medium">Project</th>
-                        <th className="px-3 py-3 text-right font-medium">
-                          Market cap
-                        </th>
-                        <th className="px-3 py-3 text-right font-medium">
-                          Volume 24h
-                        </th>
-                        <th className="px-3 py-3 text-right font-medium">7d</th>
-                        <th className="px-3 py-3 text-right font-medium">
-                          30d
-                        </th>
-                        <th className="px-4 py-3 text-right font-medium">
-                          1y volatility
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {r.research.competitors.slice(0, 8).map((c) => (
-                        <tr key={c.id} className="bg-surface/40">
-                          <td className="px-4 py-2.5">
-                            <Link
-                              href={`/research?coin=${c.id}`}
-                              className="hover:text-highlight"
-                            >
-                              {c.name}{" "}
-                              <span className="text-xs text-subtle">
-                                {c.symbol}
-                              </span>
-                            </Link>
-                          </td>
-                          <td className="num px-3 py-2.5 text-right">
-                            {fmtUsd(c.marketCap)}
-                          </td>
-                          <td className="num px-3 py-2.5 text-right">
-                            {fmtUsd(c.volume24h)}
-                          </td>
-                          <td className="px-3 py-2.5 text-right">
-                            <Change value={c.change7d} />
-                          </td>
-                          <td className="px-3 py-2.5 text-right">
-                            <Change value={c.change30d} />
-                          </td>
-                          <td className="num px-4 py-2.5 text-right">
-                            {fmtPct(
-                              r.comparison?.series.find((s) => s.id === c.id)
-                                ?.volatility ?? null,
-                              1,
-                              false,
-                            )}
-                          </td>
+              {compareRows ? (
+                <section>
+                  <SectionTitle>Competitor comparison</SectionTitle>
+                  <p className="-mt-1 mb-3 text-xs text-muted">
+                    {chosenPeers
+                      ? "Your project and the competitors you chose."
+                      : "Your project and the largest coins in its CoinGecko category (add your own competitors above)."}{" "}
+                    Returns, volatility and drawdown are over 1 year from daily
+                    prices.
+                  </p>
+                  <div className="overflow-x-auto rounded-2xl border border-border">
+                    <table className="w-full min-w-[860px] text-sm">
+                      <thead className="bg-surface-2/70 text-left text-[11px] uppercase tracking-wide text-subtle">
+                        <tr>
+                          <th className="px-4 py-3 font-medium">Project</th>
+                          <th className="px-3 py-3 text-right font-medium">
+                            Market cap
+                          </th>
+                          <th className="px-3 py-3 text-right font-medium">
+                            Volume 24h
+                          </th>
+                          <th className="px-3 py-3 text-right font-medium">
+                            7d
+                          </th>
+                          <th className="px-3 py-3 text-right font-medium">
+                            30d
+                          </th>
+                          <th className="px-3 py-3 text-right font-medium">
+                            1y return
+                          </th>
+                          <th className="px-3 py-3 text-right font-medium">
+                            1y volatility
+                          </th>
+                          <th className="px-4 py-3 text-right font-medium">
+                            Max drawdown (1y)
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {compareRows.map((c) => (
+                          <tr
+                            key={c.id}
+                            className={
+                              c.self ? "bg-highlight-soft/60" : "bg-surface/40"
+                            }
+                          >
+                            <td className="px-4 py-2.5">
+                              {c.asset ? (
+                                <Link
+                                  href={`/research?coin=${c.id}`}
+                                  className="hover:text-highlight"
+                                >
+                                  {c.asset.name}{" "}
+                                  <span className="text-xs text-subtle">
+                                    {c.asset.symbol}
+                                  </span>
+                                </Link>
+                              ) : (
+                                <span>
+                                  <span className="font-mono text-xs">
+                                    {c.id}
+                                  </span>{" "}
+                                  <span className="text-xs text-warn">
+                                    not found on CoinGecko
+                                  </span>
+                                </span>
+                              )}
+                              {c.self ? (
+                                <Badge tone="info" className="ml-2">
+                                  Your project
+                                </Badge>
+                              ) : null}
+                            </td>
+                            <td className="num px-3 py-2.5 text-right">
+                              {fmtUsd(c.asset?.marketCap ?? null)}
+                            </td>
+                            <td className="num px-3 py-2.5 text-right">
+                              {fmtUsd(c.asset?.volume24h ?? null)}
+                            </td>
+                            <td className="px-3 py-2.5 text-right">
+                              <Change value={c.asset?.change7d ?? null} />
+                            </td>
+                            <td className="px-3 py-2.5 text-right">
+                              <Change value={c.asset?.change30d ?? null} />
+                            </td>
+                            <td className="px-3 py-2.5 text-right">
+                              <Change value={c.return1y} />
+                            </td>
+                            <td className="num px-3 py-2.5 text-right">
+                              {fmtPct(c.volatility, 1, false)}
+                            </td>
+                            <td className="num px-4 py-2.5 text-right">
+                              {fmtPct(c.drawdown, 1, false)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              ) : null}
+              {r.unlistedPeers?.length ? (
+                <div className="rounded-2xl border border-warn/25 bg-warn-soft p-4 text-sm">
+                  <div className="font-medium text-warn">
+                    Not compared: no CoinGecko listing
+                  </div>
+                  <p className="mt-1 text-muted">
+                    These competitor addresses are only traded onchain, so they
+                    have no market-cap data to compare here. Open each
+                    one&apos;s token report instead:
+                  </p>
+                  <ul className="mt-2 space-y-1">
+                    {r.unlistedPeers.map((a) => (
+                      <li key={a}>
+                        <Link
+                          href={`/memecoins/token/${sp.get("network") ?? "solana"}/${a}`}
+                          className="font-mono text-xs text-highlight hover:underline"
+                        >
+                          {a}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              </section>
+              ) : null}
             </>
           ) : null}
 
