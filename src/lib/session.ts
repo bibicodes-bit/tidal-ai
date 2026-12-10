@@ -11,13 +11,17 @@ import { cookies } from "next/headers";
 import { PublicKey } from "@solana/web3.js";
 
 /**
- * Lightweight sessions without passwords.
+ * Sessions: an HMAC-signed cookie holding the current owner id.
  *
- * - Every visitor gets an HMAC-signed cookie owner id "anon:<uuid>".
- * - Connecting a Solana wallet and signing a one-time login message upgrades
- *   the owner to "wallet:<pubkey>", so watchlists, rules and reports follow
- *   the wallet across devices. Signing a message is NOT a transaction and
+ * - Every visitor starts as a guest: "anon:<uuid>".
+ * - Email + password sign-in (verified server-side by Supabase Auth) makes
+ *   the owner "user:<auth user id>".
+ * - Connecting a Solana wallet and signing a one-time login message makes
+ *   the owner "wallet:<pubkey>". Signing a message is NOT a transaction and
  *   cannot move funds; TIDAL never requests seed phrases or private keys.
+ *
+ * On sign-in, the guest's watchlist, rules, reports and history move to the
+ * signed-in owner so nothing is lost.
  */
 
 const COOKIE = "tidal_session";
@@ -77,6 +81,44 @@ export async function getOwner(): Promise<string> {
 
 export function walletOf(owner: string | null): string | null {
   return owner?.startsWith("wallet:") ? owner.slice(7) : null;
+}
+
+export function userIdOf(owner: string | null): string | null {
+  return owner?.startsWith("user:") ? owner.slice(5) : null;
+}
+
+/** Signed-in (email or wallet) as opposed to a guest session. */
+export function isSignedIn(owner: string | null): boolean {
+  return Boolean(walletOf(owner) || userIdOf(owner));
+}
+
+/**
+ * Switch the session to a signed-in owner, carrying over the guest's data.
+ * Only call after the identity has been verified (password or signature).
+ */
+export async function signInAs(owner: string) {
+  const jar = await cookies();
+  const previous = unpack(jar.get(COOKIE)?.value);
+  if (previous?.startsWith("anon:") && previous !== owner) {
+    const { getStore } = await import("./store");
+    await getStore()
+      .reassignOwner(previous, owner)
+      .catch((e) =>
+        console.warn(
+          "[tidal] could not carry over guest data:",
+          e instanceof Error ? e.message : e,
+        ),
+      );
+  }
+  jar.set(COOKIE, pack(owner), cookieOpts);
+}
+
+/** End the signed-in session and start a fresh guest session. */
+export async function signOut() {
+  const jar = await cookies();
+  const owner = `anon:${randomUUID()}`;
+  jar.set(COOKIE, pack(owner), cookieOpts);
+  return owner;
 }
 
 // ------------------------------------------------------------- wallet login
@@ -149,14 +191,10 @@ export async function completeWalletLogin(
   )
     return { ok: false, error: "Signature could not be verified." };
   const owner = `wallet:${address}`;
-  jar.set(COOKIE, pack(owner), cookieOpts);
   jar.delete(NONCE_COOKIE);
+  await signInAs(owner);
   return { ok: true, owner };
 }
 
-export async function logoutWallet() {
-  const jar = await cookies();
-  const owner = `anon:${randomUUID()}`;
-  jar.set(COOKIE, pack(owner), cookieOpts);
-  return owner;
-}
+/** @deprecated use signOut() */
+export const logoutWallet = signOut;

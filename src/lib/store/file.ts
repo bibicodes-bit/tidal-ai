@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import {
   DEFAULT_PREFS,
@@ -8,10 +9,12 @@ import {
   type InvestigationLog,
   type MonitorRule,
   type Preferences,
+  type Profile,
   type SavedReport,
   type Snapshot,
   type Store,
   type WatchItem,
+  UsernameTakenError,
 } from "./types";
 
 /**
@@ -29,6 +32,7 @@ interface DB {
   investigations: InvestigationLog[];
   snapshots: Snapshot[];
   prefs: Record<string, Preferences>;
+  profiles: Record<string, Profile>;
 }
 
 const EMPTY: DB = {
@@ -39,10 +43,14 @@ const EMPTY: DB = {
   investigations: [],
   snapshots: [],
   prefs: {},
+  profiles: {},
 };
 const FILE =
   process.env.TIDAL_DATA_FILE ??
-  path.join(process.cwd(), ".data", "tidal.json");
+  // Never touch the real data file from the test runner.
+  (process.env.VITEST
+    ? path.join(os.tmpdir(), `tidal-test-${process.pid}.json`)
+    : path.join(process.cwd(), ".data", "tidal.json"));
 const MAX_SNAPSHOTS = 20_000;
 const MAX_ALERTS = 2_000;
 
@@ -52,7 +60,10 @@ let chain: Promise<unknown> = Promise.resolve();
 async function load(): Promise<DB> {
   if (cache) return cache;
   try {
-    cache = { ...EMPTY, ...JSON.parse(await fs.readFile(FILE, "utf8")) } as DB;
+    cache = {
+      ...structuredClone(EMPTY),
+      ...JSON.parse(await fs.readFile(FILE, "utf8")),
+    } as DB;
   } catch {
     cache = structuredClone(EMPTY);
   }
@@ -252,6 +263,61 @@ export const fileStore: Store = {
         ...prefs,
       };
       return db.prefs[owner];
+    });
+  },
+
+  async getProfile(owner) {
+    return (await load()).profiles[owner] ?? null;
+  },
+  async isUsernameTaken(username, exceptOwner) {
+    return Object.values((await load()).profiles).some(
+      (p) => p.username === username && p.owner !== exceptOwner,
+    );
+  },
+  saveProfile(owner, patch) {
+    // Runs inside the serialised writer, so the uniqueness check and the
+    // write cannot interleave with another request.
+    return mutate((db) => {
+      if (
+        patch.username !== undefined &&
+        Object.values(db.profiles).some(
+          (p) => p.username === patch.username && p.owner !== owner,
+        )
+      )
+        throw new UsernameTakenError();
+      const existing = db.profiles[owner];
+      if (!existing && !patch.username)
+        throw new Error("A username is required to create a profile.");
+      const ts = now();
+      db.profiles[owner] = {
+        owner,
+        username: patch.username ?? existing!.username,
+        displayName:
+          patch.displayName !== undefined
+            ? patch.displayName
+            : (existing?.displayName ?? null),
+        avatarUrl:
+          patch.avatarUrl !== undefined
+            ? patch.avatarUrl
+            : (existing?.avatarUrl ?? null),
+        createdAt: existing?.createdAt ?? ts,
+        updatedAt: ts,
+      };
+      return db.profiles[owner];
+    });
+  },
+  reassignOwner(from, to) {
+    return mutate((db) => {
+      for (const list of [
+        db.watchlist,
+        db.rules,
+        db.alerts,
+        db.reports,
+        db.investigations,
+      ] as { owner: string }[][])
+        for (const row of list) if (row.owner === from) row.owner = to;
+      if (db.prefs[from] && !db.prefs[to]) db.prefs[to] = db.prefs[from];
+      delete db.prefs[from];
     });
   },
 };

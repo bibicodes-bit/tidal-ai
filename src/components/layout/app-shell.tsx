@@ -1,13 +1,16 @@
 "use client";
 import { useWallet } from "@solana/wallet-adapter-react";
-import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import {
   Bell,
+  Bookmark,
   CheckCheck,
   Loader2,
+  LogIn,
+  LogOut,
   Menu,
   Search,
-  Wallet,
+  Settings as SettingsIcon,
+  UserRound,
   Waves,
   X,
 } from "lucide-react";
@@ -15,11 +18,14 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { fmtPct, shortAddr, timeAgo } from "@/lib/format";
+import { hardNavigate } from "@/lib/hard-navigate";
 import { apiFetch, useApi } from "@/lib/use-api";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import { UserAvatar } from "../tidal/user-avatar";
+import { useMe } from "./me-context";
 import { ThemeToggle } from "./theme-toggle";
 import { NAV } from "./nav";
 
@@ -390,28 +396,113 @@ function Notifications() {
   );
 }
 
-function WalletButton() {
-  const { publicKey, connecting } = useWallet();
-  const { setVisible } = useWalletModal();
-  const router = useRouter();
+/** Header account control: "Sign in" for guests, avatar menu when signed in. */
+function AccountButton() {
+  const { me, loading } = useMe();
+  const { connected, disconnect } = useWallet();
+  const [busy, setBusy] = useState(false);
+  if (loading && !me)
+    return (
+      <span
+        className="size-10 animate-pulse rounded-full bg-surface-2"
+        aria-hidden
+      />
+    );
+  if (!me?.signedIn)
+    return (
+      <Button asChild variant="primary" size="sm" className="h-10">
+        <Link href="/login">
+          <LogIn /> <span className="hidden sm:inline">Sign in</span>
+        </Link>
+      </Button>
+    );
+  const p = me.profile;
+  const signOutNow = async () => {
+    setBusy(true);
+    await apiFetch("/api/auth/logout", { method: "POST" }).catch(
+      () => undefined,
+    );
+    if (connected) await disconnect().catch(() => undefined);
+    hardNavigate("/");
+  };
   return (
-    <Button
-      variant={publicKey ? "secondary" : "primary"}
-      size="sm"
-      className="h-10"
-      onClick={() => (publicKey ? router.push("/wallets") : setVisible(true))}
-      aria-label={publicKey ? "Open connected wallet" : "Connect wallet"}
-    >
-      <Wallet />{" "}
-      {connecting ? (
-        "Connecting…"
-      ) : publicKey ? (
-        shortAddr(publicKey.toBase58())
-      ) : (
-        <span className="hidden sm:inline">Connect wallet</span>
-      )}
-    </Button>
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="flex h-10 items-center gap-2 rounded-full border border-border bg-surface-2 py-1 pl-1 pr-3 text-sm hover:border-border-strong"
+          aria-label={`Account menu${p ? ` for @${p.username}` : ""}`}
+        >
+          <UserAvatar url={p?.avatarUrl} name={p?.username} size={30} />
+          <span className="hidden max-w-32 truncate sm:inline">
+            {p ? p.displayName || `@${p.username}` : "Choose username"}
+          </span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-64 p-0">
+        <div className="flex items-center gap-3 border-b border-border px-4 py-3">
+          <UserAvatar url={p?.avatarUrl} name={p?.username} size={40} />
+          <div className="min-w-0">
+            <div className="truncate text-sm font-semibold">
+              {p ? p.displayName || `@${p.username}` : "New account"}
+            </div>
+            <div className="truncate text-xs text-subtle">
+              {p ? `@${p.username}` : null}
+              {me.email
+                ? ` · ${me.email}`
+                : me.wallet
+                  ? ` · ${shortAddr(me.wallet)}`
+                  : ""}
+            </div>
+          </div>
+        </div>
+        <nav className="py-1 text-sm" aria-label="Account">
+          {[
+            { href: "/profile", label: "Profile", icon: UserRound },
+            { href: "/watchlist", label: "Watchlist", icon: Bookmark },
+            { href: "/settings", label: "Settings", icon: SettingsIcon },
+          ].map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className="flex items-center gap-2 px-4 py-2 text-muted hover:bg-surface-3 hover:text-fg"
+            >
+              <Icon className="size-4" /> {label}
+            </Link>
+          ))}
+          <button
+            type="button"
+            onClick={() => void signOutNow()}
+            disabled={busy}
+            className="flex w-full items-center gap-2 border-t border-border px-4 py-2 text-left text-muted hover:bg-surface-3 hover:text-fg disabled:opacity-50"
+          >
+            <LogOut className="size-4" /> {busy ? "Signing out…" : "Sign out"}
+          </button>
+        </nav>
+      </PopoverContent>
+    </Popover>
   );
+}
+
+/** Paths a signed-in user without a username may still visit. */
+const GATE_EXEMPT = ["/welcome", "/login", "/reset-password"];
+
+/**
+ * Usernames are required: a signed-in user without a profile is sent to the
+ * welcome page first. Reads the URL, so it sits inside <Suspense>.
+ */
+function ProfileGate() {
+  const { me } = useMe();
+  const pathname = usePathname();
+  const router = useRouter();
+  const mustChoose =
+    Boolean(me?.needsUsername) &&
+    !GATE_EXEMPT.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  useEffect(() => {
+    if (mustChoose)
+      router.replace(`/welcome?next=${encodeURIComponent(pathname)}`);
+  }, [mustChoose, pathname, router]);
+  return null;
 }
 
 function MarketTicker() {
@@ -445,6 +536,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen">
       <Suspense fallback={null}>
         <RouteChangeListener onChange={closeMobile} />
+        <ProfileGate />
       </Suspense>
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-border bg-surface/60 backdrop-blur lg:block">
         <Sidebar />
@@ -486,7 +578,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <MarketTicker />
             <ThemeToggle />
             <Notifications />
-            <WalletButton />
+            <AccountButton />
           </div>
         </header>
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8">

@@ -6,10 +6,12 @@ import {
   type InvestigationLog,
   type MonitorRule,
   type Preferences,
+  type Profile,
   type SavedReport,
   type Snapshot,
   type Store,
   type WatchItem,
+  UsernameTakenError,
 } from "./types";
 
 /**
@@ -39,6 +41,18 @@ function check<T>(res: {
   if (res.error) throw new Error(`Supabase: ${res.error.message}`);
   return res.data as T;
 }
+
+/** Supabase/PostgREST error with the Postgres error code (e.g. 23505). */
+type PgError = { message: string; code?: string } | null;
+
+const toProfile = (r: Record<string, unknown>): Profile => ({
+  owner: r.owner as string,
+  username: r.username as string,
+  displayName: (r.display_name as string) ?? null,
+  avatarUrl: (r.avatar_url as string) ?? null,
+  createdAt: r.created_at as string,
+  updatedAt: r.updated_at as string,
+});
 
 // snake_case <-> camelCase mapping
 const toWatch = (r: Record<string, unknown>): WatchItem => ({
@@ -363,5 +377,69 @@ export const supabaseStore: Store = {
         .upsert({ owner, prefs: merged }, { onConflict: "owner" }),
     );
     return merged;
+  },
+
+  async getProfile(owner) {
+    const row = check(
+      await db().from("profiles").select("*").eq("owner", owner).maybeSingle(),
+    );
+    return row ? toProfile(row as Record<string, unknown>) : null;
+  },
+  async isUsernameTaken(username, exceptOwner) {
+    let q = db().from("profiles").select("owner").eq("username", username);
+    if (exceptOwner) q = q.neq("owner", exceptOwner);
+    return check(await q.limit(1)).length > 0;
+  },
+  async saveProfile(owner, patch) {
+    const cols: Record<string, unknown> = {
+      updated_at: new Date().toISOString(),
+    };
+    if (patch.username !== undefined) cols.username = patch.username;
+    if (patch.displayName !== undefined) cols.display_name = patch.displayName;
+    if (patch.avatarUrl !== undefined) cols.avatar_url = patch.avatarUrl;
+    const existing = await supabaseStore.getProfile(owner);
+    if (!existing && !patch.username)
+      throw new Error("A username is required to create a profile.");
+    const res = existing
+      ? await db()
+          .from("profiles")
+          .update(cols)
+          .eq("owner", owner)
+          .select("*")
+          .single()
+      : await db()
+          .from("profiles")
+          .insert({ owner, ...cols })
+          .select("*")
+          .single();
+    // The unique index is the source of truth, so simultaneous claims of the
+    // same name cannot both succeed.
+    const err = res.error as PgError;
+    if (err?.code === "23505" && err.message.includes("username"))
+      throw new UsernameTakenError();
+    return toProfile(check(res) as Record<string, unknown>);
+  },
+  async reassignOwner(from, to) {
+    for (const table of [
+      "watchlist",
+      "monitor_rules",
+      "alerts",
+      "reports",
+      "investigations",
+    ])
+      check(await db().from(table).update({ owner: to }).eq("owner", from));
+    const target = check(
+      await db()
+        .from("preferences")
+        .select("owner")
+        .eq("owner", to)
+        .maybeSingle(),
+    );
+    if (target)
+      check(await db().from("preferences").delete().eq("owner", from));
+    else
+      check(
+        await db().from("preferences").update({ owner: to }).eq("owner", from),
+      );
   },
 };

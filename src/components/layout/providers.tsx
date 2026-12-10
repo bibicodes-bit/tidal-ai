@@ -9,6 +9,7 @@ import { clusterApiUrl } from "@solana/web3.js";
 import { useMemo } from "react";
 import { Toaster } from "sonner";
 import { TooltipProvider } from "../ui/tooltip";
+import { MeProvider } from "./me-context";
 import { PrefsProvider } from "./prefs-context";
 import { ThemeScript } from "./theme-script";
 import { useTheme } from "@/lib/theme";
@@ -34,7 +35,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <WalletProvider wallets={[]} autoConnect>
         <WalletModalProvider>
           <TooltipProvider>
-            <PrefsProvider>{children}</PrefsProvider>
+            <MeProvider>
+              <PrefsProvider>{children}</PrefsProvider>
+            </MeProvider>
             <Toaster
               theme={resolved}
               position="bottom-right"

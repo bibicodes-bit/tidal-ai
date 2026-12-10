@@ -109,6 +109,25 @@ export const DEFAULT_PREFS: Preferences = {
   askMode: "ai",
 };
 
+export interface Profile {
+  /** "user:<id>" (email account) or "wallet:<address>". */
+  owner: string;
+  /** Lowercase, unique. */
+  username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Thrown when a username is already used by another profile. */
+export class UsernameTakenError extends Error {
+  constructor() {
+    super("That username is already taken.");
+    this.name = "UsernameTakenError";
+  }
+}
+
 export interface Store {
   readonly kind: "supabase" | "file";
 
@@ -164,4 +183,18 @@ export interface Store {
 
   getPrefs(owner: string): Promise<Preferences>;
   savePrefs(owner: string, prefs: Partial<Preferences>): Promise<Preferences>;
+
+  getProfile(owner: string): Promise<Profile | null>;
+  /** True if another owner already uses this (lowercase) username. */
+  isUsernameTaken(username: string, exceptOwner?: string): Promise<boolean>;
+  /** Create or update a profile. Throws UsernameTakenError on a clash. */
+  saveProfile(
+    owner: string,
+    patch: Partial<Pick<Profile, "username" | "displayName" | "avatarUrl">>,
+  ): Promise<Profile>;
+  /**
+   * Move a guest's data to a signed-in owner (watchlist, rules, alerts,
+   * reports, history; preferences only if the target has none).
+   */
+  reassignOwner(from: string, to: string): Promise<void>;
 }

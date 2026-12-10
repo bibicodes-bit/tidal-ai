@@ -14,9 +14,14 @@ export interface ApiError {
 const inflight = new Map<string, Promise<unknown>>();
 
 export async function apiFetch<T>(url: string, init?: RequestInit): Promise<T> {
+  // File uploads (FormData) must let the browser set the multipart boundary.
+  const isForm =
+    typeof FormData !== "undefined" && init?.body instanceof FormData;
   const res = await fetch(url, {
     ...init,
-    headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
+    headers: isForm
+      ? init?.headers
+      : { "content-type": "application/json", ...(init?.headers ?? {}) },
   });
   const body = await res.json().catch(() => null);
   if (!res.ok) {

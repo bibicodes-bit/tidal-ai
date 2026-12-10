@@ -14,6 +14,7 @@ import {
   Rocket,
   Search,
   Settings,
+  UserRound,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -121,6 +122,12 @@ export const NAV: { section: string; items: NavItem[] }[] = [
   {
     section: "Account",
     items: [
+      {
+        label: "Profile",
+        href: "/profile",
+        icon: UserRound,
+        description: "Username, picture and sign-in",
+      },
       {
         label: "Connected Wallets",
         href: "/wallets",

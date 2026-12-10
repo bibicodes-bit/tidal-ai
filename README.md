@@ -177,6 +177,29 @@ as the rest of the app.
 
   The UI shows the active mode. Each alert records its data source and retrieval time.
 
+## Accounts and profiles
+
+- **Sign-in options:** email + password (Supabase Auth, verified on the
+  server), or a Solana wallet (signed message). Guests can use everything;
+  signing in keeps data across devices. A guest's watchlist, rules, reports
+  and history move into the account at sign-in.
+- **Usernames are required** for every signed-in account and unique
+  regardless of case (3–20 characters, letters/numbers/underscores, starting
+  with a letter; some names are reserved). Uniqueness is enforced by a unique
+  index, so simultaneous claims can't both succeed.
+- **Profile pictures** are re-encoded to 256×256 WebP on the server, which
+  strips all metadata (including phone GPS). Stored in the public Supabase
+  bucket `avatars` (server-only writes) or `.data/avatars/` locally.
+- **Passwords:** 8–72 characters mixing letters with a number or symbol;
+  sign-in, sign-up and reset are rate-limited. Responses never reveal whether
+  an email has an account.
+- **Setup:** run `supabase/migrations/0003_profiles.sql`; in Supabase →
+  Authentication → URL Configuration set the Site URL to `TIDAL_SITE_URL` and
+  add `<site>/login` and `<site>/reset-password` to Redirect URLs. Supabase's
+  built-in email sender only delivers to your project's team members and is
+  heavily rate-limited — configure custom SMTP (Authentication → SMTP
+  Settings) before real users sign up.
+
 ## 8. Testing and quality
 
 ```bash
