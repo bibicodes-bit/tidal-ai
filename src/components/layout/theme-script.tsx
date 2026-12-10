@@ -1,7 +1,7 @@
 "use client";
 import { useServerInsertedHTML } from "next/navigation";
 import { useRef } from "react";
-import { THEME_INIT_SCRIPT } from "@/lib/theme-script";
+import { ENTRY_INIT_SCRIPT, THEME_INIT_SCRIPT } from "@/lib/theme-script";
 
 /**
  * Emits the theme init script into the server HTML so the saved theme is
@@ -13,7 +13,13 @@ export function ThemeScript() {
   useServerInsertedHTML(() => {
     if (inserted.current) return null;
     inserted.current = true;
-    return <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />;
+    return (
+      <script
+        dangerouslySetInnerHTML={{
+          __html: THEME_INIT_SCRIPT + ENTRY_INIT_SCRIPT,
+        }}
+      />
+    );
   });
   return null;
 }

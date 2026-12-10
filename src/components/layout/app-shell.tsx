@@ -18,12 +18,15 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { fmtPct, shortAddr, timeAgo } from "@/lib/format";
+import { clearEntry, setEntry, useEntry } from "@/lib/entry";
 import { hardNavigate } from "@/lib/hard-navigate";
 import { apiFetch, useApi } from "@/lib/use-api";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
+import { EntryScreen } from "../entry/entry-screen";
+import { OceanBackdrop } from "../entry/ocean";
 import { UserAvatar } from "../tidal/user-avatar";
 import { useMe } from "./me-context";
 import { ThemeToggle } from "./theme-toggle";
@@ -423,6 +426,7 @@ function AccountButton() {
       () => undefined,
     );
     if (connected) await disconnect().catch(() => undefined);
+    clearEntry();
     hardNavigate("/");
   };
   return (
@@ -529,62 +533,183 @@ function MarketTicker() {
   );
 }
 
+/**
+ * First-visit welcome gate. Shown over whatever page was opened until the
+ * visitor signs in, creates an account or continues as a guest; remembered
+ * per device (and shown again after signing out). Waits for the session so
+ * signed-in users never see it.
+ */
+function useEntryGate() {
+  const entry = useEntry();
+  const { me, loading } = useMe();
+  const router = useRouter();
+  const [leaving, setLeaving] = useState(false);
+  const signedIn = Boolean(me?.signedIn);
+  const sessionKnown = Boolean(me) || !loading;
+  const decided = entry !== "unknown" && (entry !== null || sessionKnown);
+  const open = decided && entry === null && !signedIn;
+  const render = open || leaving;
+
+  // Signed in by any route (email, wallet, older session): remember it.
+  useEffect(() => {
+    if (signedIn && entry !== "unknown" && entry !== "member")
+      setEntry("member");
+  }, [signedIn, entry]);
+  // Drop the pre-paint ocean cover once the gate (or the page) takes over.
+  useEffect(() => {
+    if (decided) document.documentElement.removeAttribute("data-entry");
+  }, [decided]);
+  // No page scrolling underneath the gate.
+  useEffect(() => {
+    if (!render) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [render]);
+
+  /**
+   * Play the receding-tide exit, then act. Completion is driven by the
+   * animation's own end event (a busy page can start it late); the timer is
+   * only a fallback. Under reduced motion the animation is instant.
+   */
+  const pendingExit = useRef<(() => void) | null>(null);
+  const finishExit = useCallback(() => {
+    const after = pendingExit.current;
+    if (!after) return;
+    pendingExit.current = null;
+    after();
+    setLeaving(false);
+  }, []);
+  const leave = (after: () => void) => {
+    if (pendingExit.current) return;
+    pendingExit.current = after;
+    setLeaving(true);
+    window.setTimeout(finishExit, 2000);
+  };
+  return {
+    render,
+    leaving,
+    finishExit,
+    enterAsGuest: () => leave(() => setEntry("guest")),
+    enterWithWallet: () =>
+      leave(() => {
+        setEntry("guest");
+        router.push("/wallets");
+      }),
+  };
+}
+
+function EntryOverlay({
+  leaving,
+  onGuest,
+  onWallet,
+  onExited,
+}: {
+  leaving: boolean;
+  onGuest: () => void;
+  onWallet: () => void;
+  onExited: () => void;
+}) {
+  // Come back to the page that was opened after signing in.
+  const next = useCallback(
+    () => window.location.pathname + window.location.search,
+    [],
+  );
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Welcome to TIDAL"
+      className={cn(
+        "fixed inset-0 z-[60] overflow-y-auto",
+        leaving && "tidal-recede pointer-events-none",
+      )}
+      onAnimationEnd={(e) => {
+        // Ignore the waves' and text's own animations bubbling up.
+        if (e.target === e.currentTarget && e.animationName === "tidal-recede")
+          onExited();
+      }}
+    >
+      <OceanBackdrop />
+      <EntryScreen
+        next={next}
+        onGuest={onGuest}
+        onWallet={onWallet}
+        autoFocus
+      />
+    </div>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const closeMobile = useCallback(() => setMobileOpen(false), []);
+  const gate = useEntryGate();
   return (
-    <div className="flex min-h-screen">
-      <Suspense fallback={null}>
-        <RouteChangeListener onChange={closeMobile} />
-        <ProfileGate />
-      </Suspense>
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-border bg-surface/60 backdrop-blur lg:block">
-        <Sidebar />
-      </aside>
-      {mobileOpen ? (
-        <div
-          className="fixed inset-0 z-50 lg:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Navigation"
-        >
-          <div
-            className="absolute inset-0 bg-black/60"
-            onClick={() => setMobileOpen(false)}
-          />
-          <aside className="absolute inset-y-0 left-0 w-72 border-r border-border bg-surface">
-            <button
-              className="absolute right-3 top-5 rounded-lg p-1.5 text-muted hover:bg-surface-2"
-              onClick={() => setMobileOpen(false)}
-              aria-label="Close navigation"
-            >
-              <X className="size-5" />
-            </button>
-            <Sidebar onNavigate={() => setMobileOpen(false)} />
-          </aside>
-        </div>
+    <>
+      {gate.render ? (
+        <EntryOverlay
+          leaving={gate.leaving}
+          onGuest={gate.enterAsGuest}
+          onWallet={gate.enterWithWallet}
+          onExited={gate.finishExit}
+        />
       ) : null}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-bg/80 px-4 py-3 backdrop-blur-md sm:px-6">
-          <button
-            className="rounded-xl border border-border bg-surface-2 p-2.5 text-muted lg:hidden"
-            onClick={() => setMobileOpen(true)}
-            aria-label="Open navigation"
+      <div className="flex min-h-screen" inert={gate.render && !gate.leaving}>
+        <Suspense fallback={null}>
+          <RouteChangeListener onChange={closeMobile} />
+          <ProfileGate />
+        </Suspense>
+        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-border bg-surface/60 backdrop-blur lg:block">
+          <Sidebar />
+        </aside>
+        {mobileOpen ? (
+          <div
+            className="fixed inset-0 z-50 lg:hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation"
           >
-            <Menu className="size-4" />
-          </button>
-          <GlobalSearch />
-          <div className="ml-auto flex items-center gap-3">
-            <MarketTicker />
-            <ThemeToggle />
-            <Notifications />
-            <AccountButton />
+            <div
+              className="absolute inset-0 bg-black/60"
+              onClick={() => setMobileOpen(false)}
+            />
+            <aside className="absolute inset-y-0 left-0 w-72 border-r border-border bg-surface">
+              <button
+                className="absolute right-3 top-5 rounded-lg p-1.5 text-muted hover:bg-surface-2"
+                onClick={() => setMobileOpen(false)}
+                aria-label="Close navigation"
+              >
+                <X className="size-5" />
+              </button>
+              <Sidebar onNavigate={() => setMobileOpen(false)} />
+            </aside>
           </div>
-        </header>
-        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          {children}
-        </main>
+        ) : null}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-border bg-bg/80 px-4 py-3 backdrop-blur-md sm:px-6">
+            <button
+              className="rounded-xl border border-border bg-surface-2 p-2.5 text-muted lg:hidden"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open navigation"
+            >
+              <Menu className="size-4" />
+            </button>
+            <GlobalSearch />
+            <div className="ml-auto flex items-center gap-3">
+              <MarketTicker />
+              <ThemeToggle />
+              <Notifications />
+              <AccountButton />
+            </div>
+          </header>
+          <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+            {children}
+          </main>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

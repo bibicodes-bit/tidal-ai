@@ -27,6 +27,7 @@ import {
 import { cn } from "@/components/ui/cn";
 import { Input, Label } from "@/components/ui/input";
 import { fmtDateTime, shortAddr } from "@/lib/format";
+import { clearEntry } from "@/lib/entry";
 import { hardNavigate } from "@/lib/hard-navigate";
 import { passwordProblem } from "@/lib/password-rules";
 import { apiFetch, type ApiError } from "@/lib/use-api";
@@ -249,6 +250,7 @@ export function ProfileClient() {
     await apiFetch("/api/auth/logout", { method: "POST" }).catch(
       () => undefined,
     );
+    clearEntry();
     hardNavigate("/");
   };
 
