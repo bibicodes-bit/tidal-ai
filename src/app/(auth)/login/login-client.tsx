@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { setEntry } from "@/lib/entry";
 import { safeNextPath } from "@/lib/hard-navigate";
 
-/** /login — the full-screen sign-in experience (also handles email links). */
+/** /login: the full-screen sign-in experience (also handles email links). */
 export function LoginClient() {
   const sp = useSearchParams();
   const router = useRouter();

@@ -67,16 +67,18 @@
   --t-glow-a: #3ba7ff0d;
   --t-glow-b: #8b7cf60f;
   --t-selection: #3ba7ff40;
-  /* Sign-in ocean (dark: moonlit night sea) */
-  --t-ocean-top: #030713;
-  --t-ocean-mid: #071433;
-  --t-ocean-bottom: #0b2350;
-  --t-ocean-glow: #3ba7ff38;
+  /* Sign-in ocean (dark: moonlit night sea). Read by the WebGL shader too. */
+  --t-sky-top: #03061a;
+  --t-sky-horizon: #142a55;
+  --t-sea-shallow: #0a2242;
+  --t-sea-deep: #01060f;
+  --t-sea-light: #cfe2ff;
   --t-wave-1: #1d4f9a66;
   --t-wave-2: #2b7fd955;
   --t-wave-3: #3ba7ff40;
-  --t-wave-crest: #8fd0ffaa;
-  --t-glass: #0b1224b3;
+  --t-glass: #0a1122eb;
+  --t-glass-border: #ffffff14;
+  --t-text-halo: rgb(0 0 0 / 0.45);
   /* Categorical series (fixed order) — validated vs #0b1224 */
   --series-1: #338ced;
   --series-2: #e76624;
@@ -113,16 +115,18 @@
   --t-glow-a: #0b6fcf0a;
   --t-glow-b: #6a5ae00a;
   --t-selection: #0b6fcf33;
-  /* Sign-in ocean (light: bright daytime sea) */
-  --t-ocean-top: #f3f8ff;
-  --t-ocean-mid: #deedff;
-  --t-ocean-bottom: #b9d8fb;
-  --t-ocean-glow: #ffffffcc;
+  /* Sign-in ocean (light: bright daytime sea). Read by the WebGL shader too. */
+  --t-sky-top: #2a74d2;
+  --t-sky-horizon: #9ec8f0;
+  --t-sea-shallow: #1c6aa8;
+  --t-sea-deep: #062e52;
+  --t-sea-light: #fff1d0;
   --t-wave-1: #5b9be066;
   --t-wave-2: #2f80d84d;
   --t-wave-3: #0b6fcf38;
-  --t-wave-crest: #ffffffd9;
-  --t-glass: #ffffffbf;
+  --t-glass: #fffffff2;
+  --t-glass-border: #0e15301a;
+  --t-text-halo: rgb(255 255 255 / 0.75);
   /* Same hues; amber and lavender stepped darker for >=3:1 on white — validated vs #ffffff */
   --series-1: #338ced;
   --series-2: #e76624;
@@ -183,18 +187,13 @@ body {
 
 /* ── Sign-in ocean ─────────────────────────────────────────────────────── */
 .tidal-ocean {
-  background:
-    radial-gradient(
-      900px 520px at 50% -8%,
-      var(--t-ocean-glow),
-      transparent 70%
-    ),
-    linear-gradient(
-      180deg,
-      var(--t-ocean-top) 0%,
-      var(--t-ocean-mid) 55%,
-      var(--t-ocean-bottom) 100%
-    );
+  background: linear-gradient(
+    180deg,
+    var(--t-sky-top) 0%,
+    var(--t-sky-horizon) 43.5%,
+    var(--t-sea-shallow) 44.5%,
+    var(--t-sea-deep) 100%
+  );
 }
 /* Wave layers: an SVG twice the viewport width, drifted by exactly one period. */
 @keyframes tidal-drift {
@@ -217,13 +216,11 @@ body {
 @keyframes tidal-rise {
   from {
     opacity: 0;
-    transform: translateY(14px);
-    filter: blur(4px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
-    filter: blur(0);
   }
 }
 @keyframes tidal-float {
@@ -248,19 +245,17 @@ body {
     transform: translateY(-5px) rotate(-3deg);
   }
 }
+/* Exit: the sea washes away. Opacity + transform only, so the browser runs
+   it on the compositor and stays smooth even while the page underneath is
+   busy rendering. */
 @keyframes tidal-recede {
   0% {
-    clip-path: inset(0 0 0 0);
     opacity: 1;
+    transform: translateY(0) scale(1);
   }
   100% {
-    clip-path: inset(0 0 100% 0);
-    opacity: 0.6;
-  }
-}
-@keyframes tidal-sheen {
-  to {
-    background-position: 200% center;
+    opacity: 0;
+    transform: translateY(2.5%) scale(1.035);
   }
 }
 .tidal-drift {
@@ -277,20 +272,20 @@ body {
   animation: tidal-bob 5s ease-in-out infinite;
 }
 .tidal-recede {
-  animation: tidal-recede 0.85s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+  animation: tidal-recede 0.75s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  will-change: opacity, transform;
 }
 .tidal-text-sheen {
   background: linear-gradient(
     100deg,
-    var(--color-highlight),
-    var(--color-accent) 45%,
-    var(--color-highlight) 90%
+    var(--color-highlight) 10%,
+    var(--color-accent) 90%
   );
-  background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  animation: tidal-sheen 8s linear infinite;
+  text-shadow: none;
+  filter: drop-shadow(0 0 14px var(--t-text-halo));
 }
 
 /* First-visit gate: painted before React loads so the page never flashes
@@ -300,18 +295,13 @@ html[data-entry="pending"] body::before {
   position: fixed;
   inset: 0;
   z-index: 70;
-  background:
-    radial-gradient(
-      900px 520px at 50% -8%,
-      var(--t-ocean-glow),
-      transparent 70%
-    ),
-    linear-gradient(
-      180deg,
-      var(--t-ocean-top) 0%,
-      var(--t-ocean-mid) 55%,
-      var(--t-ocean-bottom) 100%
-    );
+  background: linear-gradient(
+    180deg,
+    var(--t-sky-top) 0%,
+    var(--t-sky-horizon) 43.5%,
+    var(--t-sea-shallow) 44.5%,
+    var(--t-sea-deep) 100%
+  );
   /* Safety net: never trap the page if scripts fail to load. */
   animation: tidal-cover-release 0.4s ease 6s forwards;
 }

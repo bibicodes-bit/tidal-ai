@@ -71,7 +71,7 @@ export function WelcomeClient() {
         </h1>
         <p className="mt-1 text-sm text-muted">
           {p
-            ? "Optional — you can always change it later on your profile."
+            ? "Optional. You can change it any time on your profile."
             : "Your username is unique on TIDAL and identifies your account."}
         </p>
       </div>

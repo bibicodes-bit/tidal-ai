@@ -16,7 +16,15 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import {
+  Activity,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { fmtPct, shortAddr, timeAgo } from "@/lib/format";
 import { clearEntry, setEntry, useEntry } from "@/lib/entry";
 import { hardNavigate } from "@/lib/hard-navigate";
@@ -27,6 +35,7 @@ import { cn } from "../ui/cn";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { EntryScreen } from "../entry/entry-screen";
 import { OceanBackdrop } from "../entry/ocean";
+import { LoadingGrid } from "../tidal/primitives";
 import { UserAvatar } from "../tidal/user-avatar";
 import { useMe } from "./me-context";
 import { ThemeToggle } from "./theme-toggle";
@@ -543,6 +552,11 @@ function useEntryGate() {
   const entry = useEntry();
   const { me, loading } = useMe();
   const router = useRouter();
+  /**
+   * The page behind stays dormant (rendered at low priority, effects paused)
+   * until the gate has fully gone, so nothing competes with the intro or the
+   * exit animation. A light skeleton fills the content area meanwhile.
+   */
   const [leaving, setLeaving] = useState(false);
   const signedIn = Boolean(me?.signedIn);
   const sessionKnown = Boolean(me) || !loading;
@@ -582,22 +596,37 @@ function useEntryGate() {
     after();
     setLeaving(false);
   }, []);
-  const leave = (after: () => void) => {
-    if (pendingExit.current) return;
-    pendingExit.current = after;
-    setLeaving(true);
-    window.setTimeout(finishExit, 2000);
-  };
-  return {
-    render,
-    leaving,
-    finishExit,
-    enterAsGuest: () => leave(() => setEntry("guest")),
-    enterWithWallet: () =>
+  const leave = useCallback(
+    (after: () => void) => {
+      if (pendingExit.current) return;
+      pendingExit.current = after;
+      setLeaving(true);
+      window.setTimeout(finishExit, 2000);
+    },
+    [finishExit],
+  );
+  // Stable callbacks, so the welcome screen's contents never re-render when
+  // the exit starts (only the overlay wrapper's class changes).
+  const enterAsGuest = useCallback(
+    () => leave(() => setEntry("guest")),
+    [leave],
+  );
+  const enterWithWallet = useCallback(
+    () =>
       leave(() => {
         setEntry("guest");
         router.push("/wallets");
       }),
+    [leave, router],
+  );
+  return {
+    render,
+    leaving,
+    /** The page behind wakes up once the gate is gone. */
+    pageActive: !render,
+    finishExit,
+    enterAsGuest,
+    enterWithWallet,
   };
 }
 
@@ -617,6 +646,21 @@ function EntryOverlay({
     () => window.location.pathname + window.location.search,
     [],
   );
+  // Built once: starting the exit only changes the wrapper's class.
+  const content = useMemo(
+    () => (
+      <>
+        <OceanBackdrop />
+        <EntryScreen
+          next={next}
+          onGuest={onGuest}
+          onWallet={onWallet}
+          autoFocus
+        />
+      </>
+    ),
+    [next, onGuest, onWallet],
+  );
   return (
     <div
       role="dialog"
@@ -632,32 +676,43 @@ function EntryOverlay({
           onExited();
       }}
     >
-      <OceanBackdrop />
-      <EntryScreen
-        next={next}
-        onGuest={onGuest}
-        onWallet={onWallet}
-        autoFocus
-      />
+      {content}
     </div>
   );
+}
+
+/**
+ * Owns the gate's state so that opening, exiting and its animations only
+ * re-render the overlay, never the whole app shell. The shell hears once,
+ * via onPageActive, when the page behind should wake up.
+ */
+function EntryGate({
+  onPageActive,
+}: {
+  onPageActive: (active: boolean) => void;
+}) {
+  const gate = useEntryGate();
+  useEffect(() => {
+    onPageActive(gate.pageActive);
+  }, [gate.pageActive, onPageActive]);
+  return gate.render ? (
+    <EntryOverlay
+      leaving={gate.leaving}
+      onGuest={gate.enterAsGuest}
+      onWallet={gate.enterWithWallet}
+      onExited={gate.finishExit}
+    />
+  ) : null;
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const closeMobile = useCallback(() => setMobileOpen(false), []);
-  const gate = useEntryGate();
+  const [pageActive, setPageActive] = useState(true);
   return (
     <>
-      {gate.render ? (
-        <EntryOverlay
-          leaving={gate.leaving}
-          onGuest={gate.enterAsGuest}
-          onWallet={gate.enterWithWallet}
-          onExited={gate.finishExit}
-        />
-      ) : null}
-      <div className="flex min-h-screen" inert={gate.render && !gate.leaving}>
+      <EntryGate onPageActive={setPageActive} />
+      <div className="flex min-h-screen" inert={!pageActive}>
         <Suspense fallback={null}>
           <RouteChangeListener onChange={closeMobile} />
           <ProfileGate />
@@ -706,7 +761,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </header>
           <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
-            {children}
+            {/* While the welcome gate is up, the page is prepared at low priority
+              and its effects (data loading) wait, so the intro stays smooth. */}
+            {pageActive ? null : <LoadingGrid rows={2} cols={3} />}
+            <Activity mode={pageActive ? "visible" : "hidden"}>
+              {children}
+            </Activity>
           </main>
         </div>
       </div>

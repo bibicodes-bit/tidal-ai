@@ -32,7 +32,7 @@ export function EntryScreen({
       <div className="absolute right-4 top-4 z-20 sm:right-6 sm:top-6">
         <ThemeToggle />
       </div>
-      <div className="relative z-10 mx-auto grid min-h-dvh w-full max-w-6xl items-center gap-8 px-5 pb-28 pt-16 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:pb-16">
+      <div className="relative z-10 mx-auto grid min-h-dvh w-full max-w-6xl items-center gap-10 px-5 pb-16 pt-20 sm:px-8 lg:grid-cols-[1fr_auto] lg:gap-24 lg:py-16">
         <div id={titleId}>
           <TidalBrand compact />
         </div>

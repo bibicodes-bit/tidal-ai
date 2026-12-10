@@ -1,97 +1,57 @@
-import {
-  Activity,
-  Droplets,
-  LineChart,
-  MessageSquareText,
-  Rocket,
-  Waves,
-} from "lucide-react";
+import { Waves } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 
-const TAGLINE_LEAD = ["feel", "the", "current,"];
-const TAGLINE_TAIL = ["navigate", "the", "tides"];
+const LEAD = ["feel", "the", "current,"];
+const TAIL = ["navigate", "the", "tides"];
 
-const FEATURES = [
-  { icon: LineChart, label: "Perps & funding" },
-  { icon: Rocket, label: "Memecoin radar" },
-  { icon: Droplets, label: "Liquidity depth" },
-  { icon: MessageSquareText, label: "Ask TIDAL" },
-];
-
-/** Logo, tagline (revealed word by word) and what TIDAL does. */
+/** Logo, tagline (revealed word by word) and a one-line description. */
 export function TidalBrand({ compact = false }: { compact?: boolean }) {
-  /** n = position in the whole tagline, for the word-by-word reveal. */
-  const word = (w: string, n: number, sheen: boolean) => (
+  /** n = word position in the whole tagline, for the staggered reveal. */
+  const word = (w: string, n: number, accent: boolean) => (
     <span
       key={n}
-      className={cn("tidal-rise inline-block", sheen && "tidal-text-sheen")}
-      style={{ animationDelay: `${0.2 + n * 0.09}s` }}
+      className={cn("tidal-rise inline-block", accent && "tidal-text-sheen")}
+      style={{ animationDelay: `${0.15 + n * 0.08}s` }}
     >
       {w}
       {" "}
     </span>
   );
   return (
-    <div className={cn("max-w-xl", compact && "text-center lg:text-left")}>
+    <div
+      className={cn(
+        "max-w-lg [text-shadow:0_0_18px_var(--t-text-halo),0_0_2px_var(--t-text-halo)]",
+        compact && "text-center lg:text-left",
+      )}
+    >
       <div
         className={cn(
-          "tidal-rise flex items-center gap-3",
+          "tidal-rise flex items-center gap-2.5",
           compact && "justify-center lg:justify-start",
         )}
       >
-        <span className="tidal-bob grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-highlight to-accent text-on-highlight shadow-lg shadow-highlight/30">
-          <Waves className="size-6" />
+        <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-highlight to-accent text-on-highlight shadow-lg shadow-highlight/25">
+          <Waves className="size-5" />
         </span>
-        <span className="text-2xl font-semibold tracking-[0.22em]">TIDAL</span>
+        <span className="text-lg font-semibold tracking-[0.24em]">TIDAL</span>
       </div>
-      <h1
-        className={cn(
-          "font-semibold tracking-tight",
-          compact
-            ? "mt-6 text-3xl/tight sm:text-4xl/tight lg:text-5xl/tight"
-            : "mt-8 text-4xl/tight sm:text-5xl/tight",
-        )}
-      >
+      <h1 className="mt-7 text-4xl/[1.1] font-semibold tracking-tight sm:text-5xl/[1.08] lg:text-6xl/[1.05]">
+        <span className="block">{LEAD.map((w, n) => word(w, n, false))}</span>
         <span className="block">
-          {TAGLINE_LEAD.map((w, n) => word(w, n, false))}
-        </span>
-        <span className="block">
-          {TAGLINE_TAIL.map((w, n) => word(w, TAGLINE_LEAD.length + n, true))}
+          {TAIL.map((w, n) => word(w, LEAD.length + n, true))}
         </span>
       </h1>
       <p
         className={cn(
-          "tidal-rise mt-5 text-base leading-relaxed text-muted",
-          compact && "hidden sm:block",
+          "tidal-rise mt-5 max-w-md text-base font-medium leading-relaxed text-fg/85",
+          compact && "mx-auto hidden sm:block lg:mx-0",
         )}
-        style={{ animationDelay: "0.85s" }}
+        style={{ animationDelay: "0.75s" }}
       >
-        AI-powered crypto market intelligence. See the flows beneath the price —
-        open interest, funding, liquidity and onchain activity — explained in
-        plain language, with every figure traced to its source.
+        AI-powered crypto market intelligence. Funding, open interest, liquidity
+        and onchain flows, explained in plain language and traced to their
+        sources.
       </p>
-      <ul
-        className={cn(
-          "mt-6 flex flex-wrap gap-2",
-          compact && "hidden sm:flex sm:justify-center lg:justify-start",
-        )}
-      >
-        {FEATURES.map(({ icon: Icon, label }, n) => (
-          <li
-            key={label}
-            className="tidal-rise flex items-center gap-1.5 rounded-full border border-border/70 bg-[var(--t-glass)] px-3 py-1.5 text-xs text-muted backdrop-blur"
-            style={{ animationDelay: `${1 + n * 0.08}s` }}
-          >
-            <Icon className="size-3.5 text-highlight" /> {label}
-          </li>
-        ))}
-        <li
-          className="tidal-rise flex items-center gap-1.5 rounded-full px-1 py-1.5 text-xs text-subtle"
-          style={{ animationDelay: "1.35s" }}
-        >
-          <Activity className="size-3.5" /> Live CoinGecko data
-        </li>
-      </ul>
     </div>
   );
 }

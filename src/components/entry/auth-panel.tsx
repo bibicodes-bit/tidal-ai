@@ -4,10 +4,8 @@ import {
   Eye,
   EyeOff,
   Loader2,
-  LogIn,
   Mail,
   TriangleAlert,
-  UserPlus,
   Wallet,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -25,11 +23,11 @@ export type AuthMode = "signin" | "signup" | "forgot";
 const COPY: Record<AuthMode, { title: string; sub: string }> = {
   signin: {
     title: "Welcome back",
-    sub: "Sign in to pick up your watchlist, alerts and reports.",
+    sub: "Sign in to pick up where you left off.",
   },
   signup: {
     title: "Create your account",
-    sub: "Free. Keep your watchlist, alerts and reports on every device.",
+    sub: "Free. Your watchlist, alerts and reports on every device.",
   },
   forgot: {
     title: "Reset your password",
@@ -38,7 +36,7 @@ const COPY: Record<AuthMode, { title: string; sub: string }> = {
 };
 
 const fieldClass =
-  "h-11 rounded-xl border-border/70 bg-[var(--t-glass)] backdrop-blur focus-visible:border-highlight/60";
+  "h-11 rounded-xl border-border/80 bg-surface-2/70 focus-visible:border-highlight/60";
 
 function PasswordInput({
   value,
@@ -124,7 +122,7 @@ export function AuthPanel({
     : (confirmFailed ??
       (rawLinkError
         ? /expired|invalid/i.test(rawLinkError)
-          ? "That confirmation link has expired or was already used. Try signing in — or create the account again to get a new link."
+          ? "That confirmation link has expired or was already used. Try signing in, or create the account again to get a new link."
           : rawLinkError
         : null));
   const started = useRef(false);
@@ -205,78 +203,42 @@ export function AuthPanel({
 
   return (
     <div
-      className="tidal-rise w-full max-w-md rounded-3xl border border-border/70 bg-[var(--t-glass)] p-6 shadow-2xl shadow-black/20 backdrop-blur-xl sm:p-8"
-      style={{ animationDelay: "0.35s" }}
+      className="tidal-rise w-full max-w-[400px] rounded-3xl border border-[var(--t-glass-border)] bg-[var(--t-glass)] p-7 shadow-[0_24px_80px_-20px_rgb(0_0_0/0.55)] sm:p-8"
+      style={{ animationDelay: "0.3s" }}
     >
-      <div className="mb-5">
-        <h2 className="text-xl font-semibold tracking-tight">
-          {COPY[mode].title}
-        </h2>
-        <p className="mt-1 text-sm text-muted">{COPY[mode].sub}</p>
-      </div>
+      <h2 className="text-xl font-semibold tracking-tight">
+        {COPY[mode].title}
+      </h2>
+      <p className="mt-1 text-sm text-muted">{COPY[mode].sub}</p>
 
-      {mode !== "forgot" ? (
-        <div
-          role="tablist"
-          aria-label="Sign in or create an account"
-          className="relative mb-5 grid grid-cols-2 rounded-xl border border-border/70 bg-surface-2/60 p-1"
-        >
-          <span
-            aria-hidden
-            className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-lg bg-surface shadow-sm transition-transform duration-300 ease-out"
-            style={{
-              transform:
-                mode === "signup" ? "translateX(100%)" : "translateX(0)",
-            }}
-          />
-          {(["signin", "signup"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={mode === m}
-              onClick={() => switchMode(m)}
-              className={cn(
-                "relative z-10 rounded-lg py-2 text-sm font-medium transition-colors",
-                mode === m ? "text-fg" : "text-muted hover:text-fg",
-              )}
-            >
-              {m === "signin" ? "Sign in" : "Create account"}
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      <div aria-live="polite">
+      <div aria-live="polite" className="empty:hidden mt-5">
         {confirming ? (
           <div
             role="status"
-            className="mb-4 flex items-center gap-2 rounded-xl border border-border bg-surface-2/70 p-3 text-sm"
+            className="flex items-center gap-2 rounded-xl border border-border bg-surface-2/70 p-3 text-sm"
           >
             <Loader2 className="size-4 animate-spin" /> Confirming your email
             and signing you in…
           </div>
-        ) : null}
-        {notice && !shownError ? (
+        ) : notice && !shownError ? (
           <div
             role="status"
-            className="mb-4 flex items-start gap-2 rounded-xl border border-pos/25 bg-pos-soft p-3 text-sm text-fg"
+            className="flex items-start gap-2 rounded-xl border border-pos/25 bg-pos-soft p-3 text-sm text-fg"
           >
             <Mail className="mt-0.5 size-4 shrink-0 text-pos" /> {notice}
           </div>
-        ) : null}
-        {shownError ? (
+        ) : shownError ? (
           <div
             role="alert"
-            className="mb-4 flex items-start gap-2 rounded-xl border border-neg/25 bg-neg-soft p-3 text-sm text-fg"
+            className="flex items-start gap-2 rounded-xl border border-neg/25 bg-neg-soft p-3 text-sm text-fg"
           >
-            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-neg" />{" "}
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-neg" />
             {shownError}
           </div>
         ) : null}
       </div>
 
-      <form onSubmit={(e) => void submit(e)} className="space-y-4">
+      <form onSubmit={(e) => void submit(e)} className="mt-6 space-y-4">
         <div>
           <Label htmlFor="auth-email">Email</Label>
           <Input
@@ -300,7 +262,7 @@ export function AuthPanel({
                 <button
                   type="button"
                   onClick={() => switchMode("forgot")}
-                  className="mb-1.5 text-xs text-highlight hover:underline"
+                  className="mb-1.5 text-xs text-muted hover:text-fg"
                 >
                   Forgot password?
                 </button>
@@ -330,18 +292,10 @@ export function AuthPanel({
         <Button
           type="submit"
           variant="primary"
-          className="h-11 w-full rounded-xl text-sm"
+          className="h-11 w-full rounded-xl text-sm font-semibold"
           disabled={busy || confirming}
         >
-          {busy ? (
-            <Loader2 className="animate-spin" />
-          ) : mode === "signin" ? (
-            <LogIn />
-          ) : mode === "signup" ? (
-            <UserPlus />
-          ) : (
-            <Mail />
-          )}
+          {busy ? <Loader2 className="animate-spin" /> : null}
           {mode === "signin"
             ? "Sign in"
             : mode === "signup"
@@ -350,48 +304,69 @@ export function AuthPanel({
         </Button>
       </form>
 
-      {mode === "forgot" ? (
-        <button
-          type="button"
-          onClick={() => switchMode("signin")}
-          className="mt-4 w-full text-center text-sm text-highlight hover:underline"
-        >
-          Back to sign in
-        </button>
-      ) : onGuest || onWallet ? (
+      {mode !== "forgot" && (onGuest || onWallet) ? (
         <>
           <div className="my-5 flex items-center gap-3 text-xs text-subtle">
-            <span className="h-px flex-1 bg-border" /> or{" "}
+            <span className="h-px flex-1 bg-border" />
+            or
             <span className="h-px flex-1 bg-border" />
           </div>
-          <div className="space-y-2">
-            {onGuest ? (
-              <Button
-                type="button"
-                variant="secondary"
-                className="group h-11 w-full rounded-xl text-sm"
-                onClick={onGuest}
-              >
-                Continue as guest
-                <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
-              </Button>
-            ) : null}
-            {onWallet ? (
-              <button
-                type="button"
-                onClick={onWallet}
-                className="flex w-full items-center justify-center gap-1.5 py-1.5 text-sm text-muted hover:text-fg"
-              >
-                <Wallet className="size-4" /> Sign in with a Solana wallet
-              </button>
-            ) : null}
-          </div>
-          <p className="mt-4 text-center text-xs text-subtle">
-            Guests can explore everything. Anything you save as a guest moves
-            into your account when you sign in.
-          </p>
+          {onGuest ? (
+            <Button
+              type="button"
+              variant="secondary"
+              className="group h-11 w-full rounded-xl text-sm font-semibold"
+              onClick={onGuest}
+            >
+              Continue as guest
+              <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
+            </Button>
+          ) : null}
+          {onWallet ? (
+            <button
+              type="button"
+              onClick={onWallet}
+              className="mt-2 flex w-full items-center justify-center gap-1.5 py-2 text-sm text-muted hover:text-fg"
+            >
+              <Wallet className="size-4" /> Use a Solana wallet
+            </button>
+          ) : null}
         </>
       ) : null}
+
+      <p className="mt-6 border-t border-border/70 pt-5 text-center text-sm text-muted">
+        {mode === "signin" ? (
+          <>
+            New to TIDAL?{" "}
+            <button
+              type="button"
+              onClick={() => switchMode("signup")}
+              className="font-medium text-highlight hover:underline"
+            >
+              Create an account
+            </button>
+          </>
+        ) : mode === "signup" ? (
+          <>
+            Already have an account?{" "}
+            <button
+              type="button"
+              onClick={() => switchMode("signin")}
+              className="font-medium text-highlight hover:underline"
+            >
+              Sign in
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={() => switchMode("signin")}
+            className="font-medium text-highlight hover:underline"
+          >
+            Back to sign in
+          </button>
+        )}
+      </p>
     </div>
   );
 }
