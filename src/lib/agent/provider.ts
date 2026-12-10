@@ -1,6 +1,12 @@
 import "server-only";
 import type { ToolResult } from "./tools";
-import type { AskAnswer, ChatTurn, ToolCallRecord } from "./types";
+import type {
+  AgentRunResult,
+  AgentSpec,
+  AskAnswer,
+  ChatTurn,
+  ToolCallRecord,
+} from "./types";
 
 /**
  * LLM provider abstraction. A provider receives the question and a
@@ -31,6 +37,8 @@ export interface LLMProvider {
     >,
     experience: "beginner" | "intermediate" | "advanced",
   ): Promise<LLMRunResult>;
+  /** Run a generic multi-step tool-using task (used by the autonomous analyst). */
+  runAgent(spec: AgentSpec): Promise<AgentRunResult>;
 }
 
 export function llmConfig() {

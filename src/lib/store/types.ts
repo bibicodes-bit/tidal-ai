@@ -68,7 +68,8 @@ export interface SavedReport {
     | "token"
     | "derivatives"
     | "liquidity"
-    | "assistant";
+    | "assistant"
+    | "briefing";
   title: string;
   subject: string;
   /** Full structured report payload, including metrics and sources. */

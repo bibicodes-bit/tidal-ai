@@ -177,6 +177,28 @@ as the rest of the app.
 
   The UI shows the active mode. Each alert records its data source and retrieval time.
 
+## Autonomous AI Analyst
+
+An agent that works without being asked (`/analyst`, plus a card on the
+dashboard). On a schedule (`TIDAL_ANALYST_INTERVAL_MINUTES`, default every 6
+hours) it:
+
+1. reviews what TIDAL's detection rules currently flag, ranked by severity and
+   evidence quality;
+2. **decides** which 1–3 situations most deserve a closer look;
+3. **investigates** each with the same 11 data tools as Ask TIDAL, over several
+   steps (budget: 10 tool calls);
+4. writes a briefing (findings, evidence linked to sources, what to watch
+   next). Every figure is checked against the data it retrieved.
+
+The page shows a live view of the agent's steps while it runs, and each
+briefing keeps its full trace: what it reviewed, its reasoning, every tool call
+and token usage. Cost controls: prompt caching across steps, trimmed oversized
+tool results, step and tool budgets. Admins can also start a run manually.
+Without an AI credential it writes a clearly labelled automated digest of the
+top detections instead. Deployed on Vercel, `vercel.json` schedules
+`/api/cron/analyst`.
+
 ## Accounts and profiles
 
 - **Sign-in options:** email + password (Supabase Auth, verified on the

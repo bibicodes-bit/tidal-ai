@@ -4,6 +4,7 @@ import {
   Flame,
   History,
   LayoutDashboard,
+  Radar,
   Sparkles,
 } from "lucide-react";
 import Link from "next/link";
@@ -23,6 +24,7 @@ import {
   SectionTitle,
   SourceInspector,
 } from "@/components/tidal/primitives";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -187,6 +189,92 @@ function RecentInvestigations() {
   );
 }
 
+interface AnalystSummary {
+  latest: {
+    id: string;
+    createdAt: string;
+    mode: "llm" | "deterministic";
+    headline: string;
+    summary: string;
+    findings: { title: string; severity: "low" | "medium" | "high" }[];
+  } | null;
+  live: { startedAt: string } | null;
+}
+
+/** The autonomous analyst's latest briefing, front and centre. */
+function AnalystCard() {
+  const { data } = useApi<AnalystSummary>("/api/analyst", {
+    refreshMs: 60_000,
+  });
+  if (!data) return null;
+  const b = data.latest;
+  return (
+    <Link
+      href="/analyst"
+      className="group mt-6 block rounded-2xl border border-accent/25 bg-gradient-to-br from-accent-soft via-surface to-surface p-5 transition-colors hover:border-accent/50"
+    >
+      <div className="flex flex-wrap items-center gap-2 text-xs text-subtle">
+        <span className="flex items-center gap-1.5 font-semibold uppercase tracking-wide text-accent-fg">
+          <Radar className="size-3.5" /> AI Analyst
+        </span>
+        {data.live ? (
+          <Badge tone="info">Investigating now…</Badge>
+        ) : b ? (
+          <>
+            <Badge tone={b.mode === "llm" ? "accent" : "neutral"}>
+              {b.mode === "llm" ? "AI briefing" : "Automated digest"}
+            </Badge>
+            <span>{timeAgo(b.createdAt)}</span>
+          </>
+        ) : null}
+      </div>
+      {b ? (
+        <>
+          <h2 className="mt-2 text-lg font-semibold leading-snug">
+            {b.headline}
+          </h2>
+          {b.summary ? (
+            <p className="mt-1 line-clamp-2 text-sm text-muted">{b.summary}</p>
+          ) : null}
+          {b.findings.length ? (
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {b.findings.map((f, i) => (
+                <li
+                  key={i}
+                  className="flex items-center gap-1.5 rounded-full border border-border bg-surface/70 px-2.5 py-1 text-xs"
+                >
+                  <span
+                    className={
+                      "size-1.5 rounded-full " +
+                      (f.severity === "high"
+                        ? "bg-neg"
+                        : f.severity === "medium"
+                          ? "bg-warn"
+                          : "bg-highlight")
+                    }
+                  />
+                  <span className="max-w-[18rem] truncate">{f.title}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      ) : (
+        <p className="mt-2 text-sm text-muted">
+          The AI Analyst reviews the market on a schedule and writes briefings
+          here. Its first briefing is on the way.
+        </p>
+      )}
+      <span className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-highlight">
+        {b
+          ? "Read the briefing and see how the agent worked"
+          : "Open the AI Analyst"}{" "}
+        <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+      </span>
+    </Link>
+  );
+}
+
 export function DashboardClient() {
   const ov = useApi<Overview>("/api/market/overview", { refreshMs: 120_000 });
   const feed = useApi<Feed>("/api/feed", { refreshMs: 300_000 });
@@ -305,6 +393,8 @@ export function DashboardClient() {
               </Link>
             ))}
       </div>
+
+      <AnalystCard />
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <section>

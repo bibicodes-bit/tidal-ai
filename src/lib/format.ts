@@ -96,6 +96,19 @@ export function timeAgo(
   return `${Math.round(s / 86400)}d ago`;
 }
 
+/** "in 3h 20m" / "in 12m" / "now" for a future time. */
+export function timeUntil(
+  iso: string | null | undefined,
+  now = Date.now(),
+): string {
+  if (!iso) return DASH;
+  const m = Math.round((Date.parse(iso) - now) / 60_000);
+  if (m <= 0) return "now";
+  if (m < 60) return `in ${m}m`;
+  const h = Math.floor(m / 60);
+  return `in ${h}h${m % 60 ? ` ${m % 60}m` : ""}`;
+}
+
 export function fmtDateTime(iso: string | null | undefined): string {
   if (!iso) return DASH;
   return new Date(iso).toLocaleString("en-GB", {

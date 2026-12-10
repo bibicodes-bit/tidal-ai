@@ -44,3 +44,57 @@ export interface ChatTurn {
   role: "user" | "assistant";
   content: string;
 }
+
+/** One observable step of an agent run (shown to users as the agent's trace). */
+export interface AgentStep {
+  /** Milliseconds since the run started. */
+  at: number;
+  kind: "context" | "reasoning" | "tool" | "write";
+  text?: string;
+  tool?: string;
+  input?: unknown;
+  ok?: boolean;
+  error?: string;
+}
+
+export interface AgentUsage {
+  inputTokens: number;
+  outputTokens: number;
+  /** Input tokens served from the prompt cache (billed at a fraction). */
+  cacheReadTokens: number;
+  modelCalls: number;
+}
+
+export type CallTool = (
+  name: string,
+  input: unknown,
+) => Promise<
+  | { ok: true; result: import("./tools").ToolResult }
+  | { ok: false; error: string }
+>;
+
+/** A generic tool-using task: system rules, a goal, and a JSON output schema. */
+export interface AgentSpec {
+  system: string;
+  prompt: string;
+  history?: ChatTurn[];
+  /** JSON schema for the final structured output. */
+  schema: Record<string, unknown>;
+  /** Maximum model calls. */
+  maxSteps: number;
+  /** Maximum tool calls; further requests are refused so the agent wraps up. */
+  maxToolCalls?: number;
+  maxTokens?: number;
+  effort?: "low" | "medium" | "high";
+  callTool: CallTool;
+  onStep?: (step: Omit<AgentStep, "at">) => void;
+}
+
+export interface AgentRunResult {
+  /** Parsed JSON matching the schema (caller validates). */
+  output: unknown;
+  toolCalls: ToolCallRecord[];
+  model: string;
+  usage: AgentUsage;
+  refused: boolean;
+}

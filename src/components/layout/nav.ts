@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LineChart,
   MessageSquareText,
+  Radar,
   Rocket,
   Search,
   Settings,
@@ -41,6 +42,29 @@ export const NAV: { section: string; items: NavItem[] }[] = [
         href: "/feed",
         icon: Activity,
         description: "Detected market conditions",
+      },
+    ],
+  },
+  {
+    section: "AI Assistant",
+    items: [
+      {
+        label: "AI Analyst",
+        href: "/analyst",
+        icon: Radar,
+        description: "Autonomous market briefings",
+      },
+      {
+        label: "Ask TIDAL",
+        href: "/ask",
+        icon: MessageSquareText,
+        description: "Evidence-backed answers",
+      },
+      {
+        label: "Saved Reports",
+        href: "/reports",
+        icon: FileText,
+        description: "Your research",
       },
     ],
   },
@@ -76,23 +100,6 @@ export const NAV: { section: string; items: NavItem[] }[] = [
         href: "/founder",
         icon: Building2,
         description: "Competitive position",
-      },
-    ],
-  },
-  {
-    section: "AI Assistant",
-    items: [
-      {
-        label: "Ask TIDAL",
-        href: "/ask",
-        icon: MessageSquareText,
-        description: "Evidence-backed answers",
-      },
-      {
-        label: "Saved Reports",
-        href: "/reports",
-        icon: FileText,
-        description: "Your research",
       },
     ],
   },

@@ -46,6 +46,40 @@ export function startMonitorScheduler(intervalSeconds: number) {
   };
   const timer = setInterval(() => void tick(), intervalSeconds * 1000);
   timer.unref?.();
+
+  // Autonomous analyst: ask every 5 minutes whether a run is due (the route
+  // decides, based on TIDAL_ANALYST_INTERVAL_MINUTES and the last briefing).
+  let analystBusy = false;
+  const analystTick = async () => {
+    if (analystBusy) return;
+    analystBusy = true;
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/api/cron/analyst`, {
+        headers: { "x-tidal-internal": token },
+        cache: "no-store",
+      });
+      const body = (await res.json().catch(() => null)) as {
+        ran?: boolean;
+        mode?: string;
+        findings?: number;
+      } | null;
+      if (res.ok && body?.ran)
+        console.log(
+          `[tidal] analyst: wrote ${body.mode === "llm" ? "AI briefing" : "automated digest"} with ${body.findings ?? 0} finding(s)`,
+        );
+      else if (!res.ok)
+        console.warn(`[tidal] analyst run failed with HTTP ${res.status}`);
+    } catch (e) {
+      console.warn(
+        "[tidal] analyst run failed:",
+        e instanceof Error ? e.message : e,
+      );
+    } finally {
+      analystBusy = false;
+    }
+  };
+  setInterval(() => void analystTick(), 5 * 60_000).unref?.();
+  setTimeout(() => void analystTick(), 45_000).unref?.();
   g.__tidalMonitor = { timer, token };
   setTimeout(() => void tick(), 15_000).unref?.();
   console.log(
