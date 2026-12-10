@@ -455,14 +455,33 @@ Choose what to investigate, investigate it with tools, then write the briefing.`
   };
 }
 
+/**
+ * Metrics for evidence chips, keyed so a chip can never show another asset's
+ * figure. Keys like "oi_change_24h" repeat across assets: when the same key
+ * carries different values, every copy is kept under a suffixed key (so its
+ * sources stay listed) and the bare key is dropped, so an evidence reference
+ * to the bare key shows no chip rather than a possibly wrong one.
+ */
 function collectMetrics(results: ToolResult[], top: Observation[]): Metric[] {
-  const map = new Map<string, Metric>();
+  const byKey = new Map<string, Metric[]>();
   for (const m of [
     ...results.flatMap((r) => r.metrics),
     ...top.flatMap((o) => o.metrics),
-  ])
-    if (!map.has(m.key)) map.set(m.key, m);
-  return [...map.values()];
+  ]) {
+    const list = byKey.get(m.key) ?? [];
+    if (!list.some((x) => x.value === m.value && x.unit === m.unit))
+      list.push(m);
+    byKey.set(m.key, list);
+  }
+  return [...byKey.values()].flatMap((list) =>
+    list.length === 1
+      ? list
+      : list.map((m, i) => ({ ...m, key: `${m.key}@${i}` })),
+  );
+}
+
+function findingKey(key: string, finding: number): string {
+  return `${key}@f${finding}`;
 }
 
 /** Fallback without AI: the top detections, unedited and clearly labelled. */
@@ -474,7 +493,7 @@ export function digestBriefing(
   aiError: unknown,
 ): Omit<Briefing, "id" | "createdAt"> {
   const picks = top.slice(0, MAX_FINDINGS);
-  const findings: BriefingFinding[] = picks.map((o) => ({
+  const findings: BriefingFinding[] = picks.map((o, i) => ({
     title: o.title,
     assets: [o.assetRef?.id ?? o.asset],
     severity: o.severity === "info" ? "low" : o.severity,
@@ -482,7 +501,7 @@ export function digestBriefing(
     whyItMatters: o.detectionLogic,
     evidence: o.metrics.slice(0, 3).map((m) => ({
       text: `${m.label}: ${formatMetric(m.value, m.unit, m.key)}`,
-      metricKeys: [m.key],
+      metricKeys: [findingKey(m.key, i)],
     })),
     watchNext: o.monitorNext[0] ?? "",
   }));
@@ -491,7 +510,11 @@ export function digestBriefing(
     kind: "write",
     text: `Wrote automated digest of the top ${findings.length} detection${findings.length === 1 ? "" : "s"}.`,
   });
-  const metrics = collectMetrics([], picks);
+  // Each finding's metrics under their own keys: the same metric name on
+  // different assets must never resolve to the wrong figure.
+  const metrics = picks.flatMap((o, i) =>
+    o.metrics.map((m) => ({ ...m, key: findingKey(m.key, i) })),
+  );
   return {
     trigger,
     mode: "deterministic",

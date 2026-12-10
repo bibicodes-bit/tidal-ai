@@ -235,7 +235,30 @@ describe("autonomous analyst", () => {
     const b = await runAnalyst({ trigger: "schedule" });
     expect(b.mode).toBe("deterministic");
     expect(b.notice).toMatch(/isn't enabled/);
-    expect(b.findings[0].evidence[0].metricKeys).toEqual(["high2_oi"]);
+    expect(b.findings[0].evidence[0].metricKeys).toEqual(["high2_oi@f0"]);
+  });
+
+  it("digest evidence always resolves to its own finding's figure", async () => {
+    // Same metric key on different assets, different values.
+    feedObs = [
+      { ...obs("aaa", "high", 0.9), metrics: [metric("oi_change_24h", 30.37)] },
+      { ...obs("bbb", "high", 0.8), metrics: [metric("oi_change_24h", 22.86)] },
+    ] as Observation[];
+    const b = await runAnalyst({ trigger: "schedule" });
+    const byKey = new Map(b.metrics.map((m) => [m.key, m.value]));
+    const shown = b.findings.map((f) => byKey.get(f.evidence[0].metricKeys[0]));
+    expect(shown).toEqual([30.37, 22.86]);
+  });
+
+  it("AI run: a metric key with conflicting values gets no bare-key chip", async () => {
+    feedObs = [
+      { ...obs("aaa", "high", 0.9), metrics: [metric("oi_change_24h", 30.37)] },
+    ] as Observation[];
+    agentReturns(briefingJson("Open interest is climbing"));
+    const b = await runAnalyst({ trigger: "manual" });
+    // Tool result says 12.5, the detection says 30.37: both kept, bare key dropped.
+    expect(b.metrics.some((m) => m.key === "oi_change_24h")).toBe(false);
+    expect(b.metrics.map((m) => m.value).sort()).toEqual([12.5, 30.37]);
   });
 
   it("runs one at a time", async () => {

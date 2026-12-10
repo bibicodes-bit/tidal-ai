@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   BrainCircuit,
   Clock,
+  Database,
   Eye,
   FileText,
   Loader2,
@@ -243,24 +244,32 @@ function BriefingView({ b }: { b: Briefing }) {
                         {e.metricKeys
                           .map((k) => metrics.get(k))
                           .filter((m) => m !== undefined)
-                          // Skip a chip that only repeats the figure already in the text.
-                          .filter(
-                            (m) =>
-                              !e.text.includes(
-                                formatMetric(m.value, m.unit, m.key),
-                              ),
-                          )
-                          .map((m) => (
-                            <SourceInspector key={m.key} metric={m}>
-                              <button
-                                type="button"
-                                className="ml-1.5 inline-flex items-center rounded-md border border-border bg-surface-2 px-1.5 py-0.5 align-middle text-[10px] text-muted hover:text-highlight"
-                              >
-                                {m.label}:{" "}
-                                {formatMetric(m.value, m.unit, m.key)}
-                              </button>
-                            </SourceInspector>
-                          ))}
+                          .map((m) => {
+                            const shown = formatMetric(m.value, m.unit, m.key);
+                            const repeats = e.text.includes(shown);
+                            // A chip naming this metric with a different
+                            // figure would contradict the text: never show it.
+                            if (!repeats && e.text.includes(m.label))
+                              return null;
+                            return (
+                              <SourceInspector key={m.key} metric={m}>
+                                <button
+                                  type="button"
+                                  className="ml-1.5 inline-flex items-center gap-1 rounded-md border border-border bg-surface-2 px-1.5 py-0.5 align-middle text-[10px] text-muted hover:text-highlight"
+                                >
+                                  {repeats ? (
+                                    <>
+                                      <Database className="size-3" /> Source
+                                    </>
+                                  ) : (
+                                    <>
+                                      {m.label}: {shown}
+                                    </>
+                                  )}
+                                </button>
+                              </SourceInspector>
+                            );
+                          })}
                       </span>
                     </li>
                   ))}
